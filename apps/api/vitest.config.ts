@@ -1,9 +1,14 @@
+import { config } from 'dotenv';
 import { defineConfig } from 'vitest/config';
 
-// Base aparte: las pruebas la borran y la crean de nuevo en cada corrida.
-const adminUrl = new URL(
-    process.env.TEST_DATABASE_ADMIN_URL ?? 'postgresql://postgres:postgres@localhost:5432/postgres',
-);
+const { DATABASE_ADMIN_URL } = { ...config({ processEnv: {}, quiet: true }).parsed, ...process.env };
+if (!DATABASE_ADMIN_URL) throw new Error('Falta DATABASE_ADMIN_URL en .env');
+
+// Mismo servidor, base aparte: las pruebas borran y crean kala_test en cada corrida.
+const adminUrl = new URL(DATABASE_ADMIN_URL);
+if (!['localhost', '127.0.0.1'].includes(adminUrl.hostname)) {
+    throw new Error('Las pruebas solo corren contra un Postgres local');
+}
 const testAdminUrl = new URL(adminUrl);
 testAdminUrl.pathname = '/kala_test';
 const testApiUrl = new URL(testAdminUrl);
