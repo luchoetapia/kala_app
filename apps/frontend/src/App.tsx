@@ -1,13 +1,22 @@
-import logoOnLight from './assets/logoOnLight.svg'
+import { createBrowserRouter, Navigate } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
+import { FaqPage } from './landing/FaqPage.tsx'
+import { HomePage } from './landing/HomePage.tsx'
+import { LandingLayout } from './landing/LandingLayout.tsx'
+
+const router = createBrowserRouter([
+  {
+    element: <LandingLayout />,
+    children: [
+      { path: '/', element: <HomePage /> },
+      { path: '/preguntas-frecuentes', element: <FaqPage /> },
+    ],
+  },
+  { path: '*', element: <Navigate to="/" replace /> },
+])
 
 function App() {
-  return (
-    <main className="grid min-h-svh place-items-center p-8">
-      <h1>
-        <img src={logoOnLight} alt="Cala" className="h-14" />
-      </h1>
-    </main>
-  )
+  return <RouterProvider router={router} />
 }
 
 export default App

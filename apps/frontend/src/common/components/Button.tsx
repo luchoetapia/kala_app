@@ -5,8 +5,9 @@ const base =
   'inline-flex cursor-pointer items-center justify-center font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50'
 
 const variants = {
-  primary: 'border border-brand bg-brand text-on-brand not-disabled:hover:bg-brand/85',
+  primary: 'border border-brand-edge bg-brand text-on-brand not-disabled:hover:bg-brand/85',
   outline: 'border border-current not-disabled:hover:bg-soft',
+  subtle: 'border border-divider not-disabled:hover:bg-soft',
   text: 'underline underline-offset-4 not-disabled:hover:decoration-2',
 }
 

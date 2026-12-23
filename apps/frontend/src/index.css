@@ -13,7 +13,10 @@
   /* Dependen de la superficie: las clases surface-* los cambian y los componentes se adaptan solos */
   --color-brand: var(--color-ink);
   --color-on-brand: var(--color-white);
+  --color-brand-edge: var(--color-brand);
   --color-soft: var(--color-mist);
+  --color-muted: var(--color-graphite);
+  --color-divider: var(--color-line);
 
   /* Solo para avisar: error o deuda, stock bajo, cobrado */
   --color-danger: #b42318;
@@ -21,18 +24,25 @@
   --color-success: #1f7a4d;
 }
 
+/* El color de un negocio se pone en un contenedor con --business, --on-business y --business-edge */
 @utility surface-white {
-  --color-brand: var(--color-ink);
-  --color-on-brand: var(--color-white);
+  --color-brand: var(--business, var(--color-ink));
+  --color-on-brand: var(--on-business, var(--color-white));
+  --color-brand-edge: var(--business-edge, var(--color-brand));
   --color-soft: var(--color-mist);
+  --color-muted: var(--color-graphite);
+  --color-divider: var(--color-line);
   background-color: var(--color-white);
   color: var(--color-ink);
 }
 
 @utility surface-mist {
-  --color-brand: var(--color-ink);
-  --color-on-brand: var(--color-white);
+  --color-brand: var(--business, var(--color-ink));
+  --color-on-brand: var(--on-business, var(--color-white));
+  --color-brand-edge: var(--business-edge, var(--color-brand));
   --color-soft: var(--color-white);
+  --color-muted: var(--color-graphite);
+  --color-divider: var(--color-line);
   background-color: var(--color-mist);
   color: var(--color-ink);
 }
@@ -40,9 +50,23 @@
 @utility surface-ink {
   --color-brand: var(--color-white);
   --color-on-brand: var(--color-ink);
+  --color-brand-edge: var(--color-white);
   --color-soft: var(--color-graphite);
+  --color-muted: var(--color-line);
+  --color-divider: var(--color-graphite);
   background-color: var(--color-ink);
   color: var(--color-white);
+}
+
+@utility surface-business {
+  --color-brand: var(--on-business);
+  --color-on-brand: var(--business);
+  --color-brand-edge: var(--on-business);
+  --color-soft: color-mix(in srgb, var(--on-business) 14%, transparent);
+  --color-muted: var(--on-business);
+  --color-divider: var(--on-business);
+  background-color: var(--business);
+  color: var(--on-business);
 }
 
 @layer base {
@@ -57,7 +81,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-brand);
+    outline: 2px solid var(--color-brand-edge);
     outline-offset: 2px;
   }
 
