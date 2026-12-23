@@ -3,11 +3,12 @@
 SaaS de turnos para negocios de belleza. Monorepo con pnpm:
 
 - `apps/api`: API en Express, con Better Auth, Drizzle y Postgres
+- `apps/frontend`: panel en React con Vite y Tailwind
 - `packages/shared`: tipos y reglas que comparten la API y el front
 
 ## Levantarlo en local
 
-Hace falta Node 22.12 o superior, pnpm y Docker.
+Hace falta Node 22.22 o superior, pnpm y Docker.
 
 ```bash
 docker run -d --name cala-db --restart unless-stopped \
@@ -22,6 +23,7 @@ pnpm --filter @kala_app/api db:migrate   # crea las tablas y el rol kala_app
 pnpm --filter @kala_app/api db:role      # le pone a kala_app la clave de DATABASE_URL
 pnpm --filter @kala_app/api db:seed      # carga planes y herramientas sueltas, sin precios
 pnpm --filter @kala_app/api dev
+pnpm --filter ./apps/frontend dev        # en otra terminal, http://localhost:5173
 ```
 
 `BETTER_AUTH_SECRET` se genera con `openssl rand -base64 32`. En desarrollo los emails salen por la consola de la API.
