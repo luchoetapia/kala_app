@@ -17,6 +17,7 @@ const schema = z.object({
     GOOGLE_CLIENT_SECRET: optional,
     FACEBOOK_CLIENT_ID: optional,
     FACEBOOK_CLIENT_SECRET: optional,
+    CLIENT_IP_HEADER: optional,
 })
     .refine((e) => bothOrNeither(e.GOOGLE_CLIENT_ID, e.GOOGLE_CLIENT_SECRET), {
         path: ['GOOGLE_CLIENT_SECRET'],
@@ -25,6 +26,10 @@ const schema = z.object({
     .refine((e) => bothOrNeither(e.FACEBOOK_CLIENT_ID, e.FACEBOOK_CLIENT_SECRET), {
         path: ['FACEBOOK_CLIENT_SECRET'],
         error: 'Facebook necesita el id y el secreto',
+    })
+    .refine((e) => e.NODE_ENV !== 'production' || e.CLIENT_IP_HEADER, {
+        path: ['CLIENT_IP_HEADER'],
+        error: 'En producción hace falta el encabezado donde el hosting pone la IP real',
     });
 
 const parsed = schema.safeParse(process.env);

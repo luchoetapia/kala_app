@@ -9,8 +9,8 @@ import { slugSchema, timezoneSchema } from '../business/businessSchema.js';
 import { db } from '../db/client.js';
 import { subscriptions } from '../db/schema/access.js';
 import * as authSchema from '../db/schema/auth.js';
-import { withBusiness } from '../db/with-business.js';
-import { sendEmail } from '../email/send-email.js';
+import { withBusiness } from '../db/withBusiness.js';
+import { sendEmail } from '../email/sendEmail.js';
 import { env } from '../env.js';
 
 const ac = createAccessControl({
@@ -38,8 +38,12 @@ export const auth = betterAuth({
     baseURL: env.API_URL,
     secret: env.BETTER_AUTH_SECRET,
     trustedOrigins: [env.WEB_APP_ORIGIN],
-    // Better Auth lo apaga solo en las pruebas; explícito, se prueba igual que en producción.
-    advanced: { disableOriginCheck: false },
+    advanced: {
+        // Better Auth lo apaga solo en las pruebas; explícito, se prueba igual que en producción.
+        disableOriginCheck: false,
+        // Sin la IP real, todas las personas compartirían el mismo límite de intentos.
+        ...(env.CLIENT_IP_HEADER && { ipAddress: { ipAddressHeaders: [env.CLIENT_IP_HEADER] } }),
+    },
     database: drizzleAdapter(db, { provider: 'pg', schema: authSchema }),
     user: { modelName: 'users' },
     session: { modelName: 'sessions' },
@@ -69,7 +73,7 @@ export const auth = betterAuth({
             sendEmail({
                 to: user.email,
                 subject: 'Verificá tu email en Kala',
-                text: `Para activar tu cuenta, entrá a:\n${url}`,
+                text: `Para activar tu cuenta, entrá a:\n${url}\n\nSi no creaste una cuenta en Kala, no abras el enlace.`,
             }),
     },
     socialProviders: {

@@ -17,11 +17,11 @@ import { seedCatalog } from '../src/catalog/seed.js';
 import { pool } from '../src/db/client.js';
 import { businessAddons, catalogItems, catalogPrices, subscriptions } from '../src/db/schema/access.js';
 import { businesses, memberships, users } from '../src/db/schema/auth.js';
-import { sendEmail } from '../src/email/send-email.js';
+import { sendEmail } from '../src/email/sendEmail.js';
 import { handleErrors } from '../src/handleErrors.js';
 
 const flags = vi.hoisted(() => ({ openSignup: false }));
-vi.mock('../src/email/send-email.js', () => ({ sendEmail: vi.fn() }));
+vi.mock('../src/email/sendEmail.js', () => ({ sendEmail: vi.fn() }));
 vi.mock('../src/env.js', async (original) => {
     const { env } = await original<typeof import('../src/env.js')>();
     return { env: { ...env, get OPEN_SIGNUP() { return flags.openSignup; } } };

@@ -1,5 +1,5 @@
 import { createApp } from './app.js';
-import { assertRlsActive } from './db/assert-rls-active.js';
+import { assertRlsActive } from './db/assertRlsActive.js';
 import { db } from './db/client.js';
 import { env } from './env.js';
 

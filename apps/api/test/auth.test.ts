@@ -6,12 +6,12 @@ import { Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 
 import { createApp } from '../src/app.js';
-import { assertRlsActive } from '../src/db/assert-rls-active.js';
+import { assertRlsActive } from '../src/db/assertRlsActive.js';
 import { db, pool } from '../src/db/client.js';
 import { accounts, users } from '../src/db/schema/auth.js';
-import { sendEmail } from '../src/email/send-email.js';
+import { sendEmail } from '../src/email/sendEmail.js';
 
-vi.mock('../src/email/send-email.js', () => ({ sendEmail: vi.fn() }));
+vi.mock('../src/email/sendEmail.js', () => ({ sendEmail: vi.fn() }));
 
 const PANEL = 'http://localhost:5173';
 const email = 'bel@example.com';

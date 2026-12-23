@@ -30,6 +30,7 @@ export default defineConfig({
             GOOGLE_CLIENT_SECRET: 'google-secret',
             FACEBOOK_CLIENT_ID: 'facebook-id',
             FACEBOOK_CLIENT_SECRET: 'facebook-secret',
+            CLIENT_IP_HEADER: '',
         },
     },
 });

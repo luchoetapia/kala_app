@@ -6,7 +6,7 @@ import { Pool } from 'pg';
 import { db, pool } from '../src/db/client.js';
 import { businessAddons, catalogItems, subscriptions } from '../src/db/schema/access.js';
 import { businesses } from '../src/db/schema/auth.js';
-import { withBusiness } from '../src/db/with-business.js';
+import { withBusiness } from '../src/db/withBusiness.js';
 
 const adminPool = new Pool({ connectionString: inject('testAdminUrl') });
 const admin = drizzle(adminPool);

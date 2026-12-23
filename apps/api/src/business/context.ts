@@ -4,7 +4,7 @@ import { asc, eq, gt, inArray, isNull, or } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { businessAddons, catalogItems, subscriptions } from '../db/schema/access.js';
 import { businesses, memberships } from '../db/schema/auth.js';
-import { withBusiness } from '../db/with-business.js';
+import { withBusiness } from '../db/withBusiness.js';
 
 export type Role = 'owner' | 'professional';
 export type Ctx = { userId: string; businessId: string; role: Role; access: Access };
