@@ -18,6 +18,7 @@ docker run -d --name cala-db --restart unless-stopped \
 
 pnpm install
 cp apps/api/.env.example apps/api/.env   # y completar las claves
+cp apps/frontend/.env.example apps/frontend/.env
 
 pnpm --filter @kala_app/api db:migrate   # crea las tablas y el rol kala_app
 pnpm --filter @kala_app/api db:role      # le pone a kala_app la clave de DATABASE_URL
@@ -65,6 +66,7 @@ Se corren con `pnpm --filter @kala_app/api cli <comando>`:
 Todavía no se probó en un servidor. Lo que hay que tener en cuenta:
 
 - **Supabase:** desactivar la Data API. `DATABASE_URL` usa el rol `kala_app` (por el pooler, `kala_app.<proyecto>`); la API no arranca con un rol que saltee RLS. `DATABASE_ADMIN_URL` es solo para migraciones y comandos: no va en el servidor de la API.
+- **Front:** compilarlo con `VITE_API_URL` apuntando a la API.
 - **Región:** la API y la base en la misma, porque cada pedido hace varias consultas.
 - **Emails:** con `NODE_ENV=production` la API no arranca hasta configurar un proveedor en `src/email/sendEmail.ts`.
 - **IP real:** `CLIENT_IP_HEADER` es el encabezado donde el hosting pone la IP del cliente. Tiene que ser uno que el hosting pise siempre, o cualquiera podría falsearlo para esquivar el límite de intentos de login.

@@ -1,0 +1,110 @@
+import { type AlertLevel, alertService } from './alertService.ts'
+
+const BASE_URL: string = import.meta.env?.VITE_API_URL ?? ''
+const TIMEOUT_MS = 15000
+
+export class ApiError extends Error {
+  /** El `code` de la API, o `network`, `timeout`, `invalid_response` y `unknown`. */
+  readonly code: string
+  /** 0 si no hubo respuesta. */
+  readonly status: number
+  /** El cuerpo de la respuesta, por ejemplo `limit` y `max` en `limit_reached`. */
+  readonly details: unknown
+
+  constructor(code: string, status = 0, details?: unknown) {
+    super(code)
+    this.name = 'ApiError'
+    this.code = code
+    this.status = status
+    this.details = details
+  }
+}
+
+type Notice = { level: AlertLevel; message: string }
+
+const NOTICES: Record<string, Notice> = {
+  network: { level: 'error', message: 'No pudimos conectarnos. Revisá tu conexión e intentá de nuevo.' },
+  timeout: { level: 'error', message: 'La respuesta tardó demasiado. Intentá de nuevo.' },
+  bad_request: { level: 'error', message: 'Hay datos que no son válidos. Revisalos e intentá de nuevo.' },
+  unauthenticated: { level: 'warning', message: 'Tu sesión venció. Volvé a ingresar.' },
+  no_business: { level: 'warning', message: 'Todavía no formás parte de ningún negocio.' },
+  read_only: { level: 'warning', message: 'Tu plan venció: podés ver tus datos, pero no modificarlos.' },
+  limit_reached: { level: 'warning', message: 'Llegaste al límite de tu plan.' },
+  too_many_requests: { level: 'warning', message: 'Hiciste demasiados intentos. Esperá un momento y probá de nuevo.' },
+  feature_not_available: { level: 'info', message: 'Tu plan no incluye esta herramienta.' },
+}
+
+const DEFAULT_NOTICE: Notice = { level: 'error', message: 'Algo salió mal. Intentá de nuevo en un rato.' }
+
+// El pedido pudo haber llegado: repetirlo a ciegas duplicaría un turno o un cobro.
+const UNCERTAIN_NOTICE: Notice = {
+  level: 'warning',
+  message: 'La respuesta tardó demasiado. Antes de repetirlo, fijate si el cambio se guardó.',
+}
+
+function getNotice(error: unknown, method: string): Notice {
+  if (!(error instanceof ApiError)) return DEFAULT_NOTICE
+  if (error.code === 'timeout' && method !== 'GET') return UNCERTAIN_NOTICE
+  return NOTICES[error.code] ?? DEFAULT_NOTICE
+}
+
+type Options = {
+  /** Se muestra como alerta de éxito. */
+  successMessage?: string
+  /** No muestra alertas de error: la pantalla se encarga. El error se lanza igual. */
+  silent?: boolean
+  timeoutMs?: number
+  /** Para cancelar el pedido; cancelarlo no muestra alertas. */
+  signal?: AbortSignal
+}
+
+async function send(method: string, path: string, body: unknown, { timeoutMs = TIMEOUT_MS, signal }: Options) {
+  const timeout = AbortSignal.timeout(timeoutMs)
+  let response: Response
+  let text: string
+  try {
+    response = await fetch(`${BASE_URL}${path}`, {
+      method,
+      credentials: 'include',
+      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    })
+    text = await response.text()
+  } catch (error) {
+    if (signal?.aborted) throw error
+    throw new ApiError(timeout.aborted ? 'timeout' : 'network')
+  }
+
+  let data
+  try {
+    data = text ? JSON.parse(text) : undefined
+  } catch {
+    throw new ApiError('invalid_response', response.status)
+  }
+  if (response.status === 429) throw new ApiError('too_many_requests', 429, data)
+  if (!response.ok) throw new ApiError(data?.code ?? 'unknown', response.status, data)
+  return data
+}
+
+async function request<T>(method: string, path: string, body: unknown, options: Options = {}): Promise<T> {
+  try {
+    const data = await send(method, path, body, options)
+    if (options.successMessage) alertService.success(options.successMessage)
+    return data
+  } catch (error) {
+    if (!options.silent && !options.signal?.aborted) {
+      const { level, message } = getNotice(error, method)
+      alertService[level](message)
+    }
+    throw error
+  }
+}
+
+export const apiService = {
+  get: <T>(path: string, options?: Options) => request<T>('GET', path, undefined, options),
+  post: <T>(path: string, body?: unknown, options?: Options) => request<T>('POST', path, body, options),
+  put: <T>(path: string, body?: unknown, options?: Options) => request<T>('PUT', path, body, options),
+  patch: <T>(path: string, body?: unknown, options?: Options) => request<T>('PATCH', path, body, options),
+  delete: <T>(path: string, options?: Options) => request<T>('DELETE', path, undefined, options),
+}
