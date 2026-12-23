@@ -31,6 +31,7 @@ pnpm --filter ./apps/frontend dev        # en otra terminal, http://localhost:51
 ## Pruebas
 
 ```bash
+pnpm --filter ./apps/frontend test       # no necesita la base
 pnpm --filter @kala_app/api test
 pnpm --filter @kala_app/api build        # revisa los tipos
 ```
