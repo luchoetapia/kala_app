@@ -1,0 +1,30 @@
+import { toNodeHandler } from 'better-auth/node';
+import cors from 'cors';
+import express from 'express';
+import helmet from 'helmet';
+
+import { auth } from './auth/auth.js';
+import { env } from './env.js';
+import { handleErrors } from './handleErrors.js';
+import { getMe } from './routes/me.js';
+
+export function createApp() {
+    const app = express();
+
+    app.use(helmet());
+    // Solo el panel usa la sesión; las reservas públicas van sin credenciales.
+    app.use(cors({ origin: env.WEB_APP_ORIGIN, credentials: true }));
+
+    // Better Auth lee el cuerpo por su cuenta: va antes de express.json().
+    app.all('/api/auth/*splat', toNodeHandler(auth));
+    app.use(express.json());
+
+    app.get('/health', (_req, res) => {
+        res.json({ ok: true });
+    });
+    app.get('/me', getMe);
+
+    app.use(handleErrors);
+
+    return app;
+}
