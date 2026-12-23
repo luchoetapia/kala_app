@@ -26,6 +26,10 @@ export default defineConfig({
             DATABASE_ADMIN_URL: testAdminUrl.href,
             BETTER_AUTH_SECRET: 'solo-para-pruebas-0123456789-abcdefghij',
             OPEN_SIGNUP: 'false',
+            GOOGLE_CLIENT_ID: 'google-id',
+            GOOGLE_CLIENT_SECRET: 'google-secret',
+            FACEBOOK_CLIENT_ID: 'facebook-id',
+            FACEBOOK_CLIENT_SECRET: 'facebook-secret',
         },
     },
 });
