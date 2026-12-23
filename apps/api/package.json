@@ -11,7 +11,9 @@
     "auth:schema": "auth generate --config src/auth/auth.ts --output src/db/schema/auth.ts -y",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",
-    "db:role": "tsx src/db/set-role-password.ts"
+    "db:role": "tsx src/db/set-role-password.ts",
+    "db:seed": "tsx src/cli.ts db:seed",
+    "cli": "tsx src/cli.ts"
   },
   "keywords": [],
   "author": "",
