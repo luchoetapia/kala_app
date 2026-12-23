@@ -1,11 +1,38 @@
 import { betterAuth } from 'better-auth';
+import { APIError } from 'better-auth/api';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { organization } from 'better-auth/plugins';
+import { createAccessControl } from 'better-auth/plugins/access';
+import { z } from 'zod';
 
+import { slugSchema, timezoneSchema } from '../business/businessSchema.js';
 import { db } from '../db/client.js';
+import { subscriptions } from '../db/schema/access.js';
 import * as authSchema from '../db/schema/auth.js';
+import { withBusiness } from '../db/with-business.js';
 import { sendEmail } from '../email/send-email.js';
 import { env } from '../env.js';
+
+const ac = createAccessControl({
+    organization: ['update'],
+    member: ['create', 'update', 'delete'],
+    invitation: ['create', 'cancel'],
+});
+const roles = {
+    owner: ac.newRole({
+        organization: ['update'],
+        member: ['create', 'update', 'delete'],
+        invitation: ['create', 'cancel'],
+    }),
+    professional: ac.newRole({}),
+};
+
+const businessFields = z.object({ slug: slugSchema.optional(), timezone: timezoneSchema.optional() });
+
+async function validateBusiness({ organization }: { organization: Record<string, unknown> }) {
+    const { error } = businessFields.safeParse(organization);
+    if (error) throw new APIError('BAD_REQUEST', { code: 'INVALID_BUSINESS', message: z.prettifyError(error) });
+}
 
 export const auth = betterAuth({
     baseURL: env.API_URL,
@@ -60,7 +87,28 @@ export const auth = betterAuth({
     },
     plugins: [
         organization({
-            allowUserToCreateOrganization: env.OPEN_SIGNUP,
+            allowUserToCreateOrganization: () => env.OPEN_SIGNUP,
+            // Borrar un negocio arrastra todos sus datos: no se ofrece por la API.
+            disableOrganizationDeletion: true,
+            requireEmailVerificationOnInvitation: true,
+            ac,
+            roles,
+            organizationHooks: {
+                beforeCreateOrganization: validateBusiness,
+                beforeUpdateOrganization: validateBusiness,
+                // Nace en solo lectura hasta que se defina la prueba gratis.
+                afterCreateOrganization: async ({ organization: { id } }) => {
+                    await withBusiness(id, (tx) =>
+                        tx.insert(subscriptions).values({ businessId: id, planKey: 'esencial', fullAccessUntil: new Date() }),
+                    );
+                },
+            },
+            sendInvitationEmail: ({ id, email, organization, inviter }) =>
+                sendEmail({
+                    to: email,
+                    subject: `${inviter.user.name} te invitó a ${organization.name} en Kala`,
+                    text: `Para sumarte al equipo, entrá con este email a:\n${env.WEB_APP_ORIGIN}/invitacion/${id}`,
+                }),
             schema: {
                 organization: {
                     modelName: 'businesses',

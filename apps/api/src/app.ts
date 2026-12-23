@@ -5,6 +5,8 @@ import helmet from 'helmet';
 
 import { auth } from './auth/auth.js';
 import { env } from './env.js';
+import { handleErrors } from './handleErrors.js';
+import { getMe } from './routes/me.js';
 
 export function createApp() {
     const app = express();
@@ -20,6 +22,9 @@ export function createApp() {
     app.get('/health', (_req, res) => {
         res.json({ ok: true });
     });
+    app.get('/me', getMe);
+
+    app.use(handleErrors);
 
     return app;
 }

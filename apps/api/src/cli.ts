@@ -6,6 +6,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { z } from 'zod';
 
+import { addAddon, createBusiness, endAddon, setPlan } from './business/businessService.js';
 import { addPrice, countBusinessesUsing, getItem, saveItem } from './catalog/catalogService.js';
 import { seedCatalog } from './catalog/seed.js';
 
@@ -13,7 +14,10 @@ const USAGE = `Comandos:
   db:seed
   catalog:item   --key pro [--type plan|addon] [--name "Pro"] [--features mcp,reports]
                  [--limits professionals=5,reminders=100] [--for-sale | --no-for-sale]
-  catalog:price  --key pro --amount 29900 [--from 2027-01-01]`;
+  catalog:price  --key pro --amount 29900 [--from 2027-01-01]
+  business:create  --owner bel@mail.com --name "Nails by Bel" --slug nails --plan pro [--until 2027-01-31]
+  business:plan    --slug nails --plan pro [--until 2027-01-31 | --until nunca]
+  business:addon   --slug nails --key mcp [--quantity 1] [--until 2027-01-31] | --end`;
 
 const { DATABASE_ADMIN_URL } = process.env;
 if (!DATABASE_ADMIN_URL) throw new Error('Falta DATABASE_ADMIN_URL');
@@ -79,6 +83,66 @@ const commands: Record<string, () => Promise<void>> = {
             `desde ${price.validFrom.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', hourCycle: 'h23' })}`,
         );
     },
+
+    async 'business:create'() {
+        const { values } = parseArgs({
+            args,
+            options: {
+                owner: { type: 'string' },
+                name: { type: 'string' },
+                slug: { type: 'string' },
+                plan: { type: 'string' },
+                until: { type: 'string' },
+            },
+        });
+        const business = await createBusiness(db, {
+            ownerEmail: required(values.owner, '--owner'),
+            name: required(values.name, '--name'),
+            slug: required(values.slug, '--slug'),
+            planKey: required(values.plan, '--plan'),
+            fullAccessUntil: parseUntil(values.until) ?? null,
+        });
+        console.log(`Creado: ${business.name} (${business.slug})`);
+    },
+
+    async 'business:plan'() {
+        const { values } = parseArgs({
+            args,
+            options: { slug: { type: 'string' }, plan: { type: 'string' }, until: { type: 'string' } },
+        });
+        console.log(
+            'Guardado:',
+            await setPlan(db, {
+                slug: required(values.slug, '--slug'),
+                planKey: required(values.plan, '--plan'),
+                fullAccessUntil: parseUntil(values.until),
+            }),
+        );
+    },
+
+    async 'business:addon'() {
+        const { values } = parseArgs({
+            args,
+            options: {
+                slug: { type: 'string' },
+                key: { type: 'string' },
+                quantity: { type: 'string', default: '1' },
+                until: { type: 'string' },
+                end: { type: 'boolean' },
+            },
+        });
+        const target = { slug: required(values.slug, '--slug'), addonKey: required(values.key, '--key') };
+        if (values.end) {
+            await endAddon(db, target);
+            console.log(`Terminado: ${target.addonKey} en ${target.slug}`);
+            return;
+        }
+        if (!/^[1-9]\d*$/.test(values.quantity)) throw new Error('--quantity tiene que ser un entero mayor a 0');
+        console.log(
+            'Contratado:',
+            await addAddon(db, { ...target, quantity: Number(values.quantity), endsAt: parseUntil(values.until) }),
+        );
+    },
 };
 
 function required(value: string | undefined, flag: string) {
@@ -101,8 +165,15 @@ function parseLimits(value: string) {
 
 function parseDate(value: string) {
     const date = new Date(`${value}T00:00:00-03:00`);
-    if (Number.isNaN(date.getTime())) throw new Error('--from va con el formato AAAA-MM-DD');
+    if (Number.isNaN(date.getTime())) throw new Error('Las fechas van con el formato AAAA-MM-DD');
     return date;
+}
+
+/** El día indicado cuenta completo: el acceso termina al empezar el siguiente. */
+function parseUntil(value: string | undefined) {
+    if (value === undefined) return undefined;
+    if (value === 'nunca') return null;
+    return new Date(parseDate(value).getTime() + 86_400_000);
 }
 
 async function confirm(question: string) {
