@@ -1,41 +1,38 @@
-import { type CSSProperties, useState } from 'react'
+import { useState } from 'react'
 import { Avatar } from '../../common/components/Avatar.tsx'
 import { Button } from '../../common/components/Button.tsx'
 import { Card } from '../../common/components/Card.tsx'
 import { Heading } from '../../common/components/Heading.tsx'
+import { businessColors } from '../../common/helpers/color.ts'
 import { Section } from './Section.tsx'
-
-const DARK = { '--on-business': 'var(--color-white)' }
-// Un color claro no se distingue del blanco: el borde va en tinta.
-const LIGHT = { '--on-business': 'var(--color-ink)', '--business-edge': 'var(--color-ink)' }
 
 const businesses = [
   {
     category: 'Uñas',
     name: 'Estudio Malva',
     service: 'Semipermanente, 60 min',
-    colors: { '--business': '#8e2f5c', ...DARK },
+    color: '#8e2f5c',
     clients: ['Ana Paz, kapping', 'Mora Díaz, semipermanente', 'Inés Luna, esculpidas', 'Paula Sosa, semipermanente'],
   },
   {
     category: 'Barbería',
     name: 'Barbería Norte',
     service: 'Corte y barba, 45 min',
-    colors: { '--business': '#1e4d3b', ...DARK },
+    color: '#1e4d3b',
     clients: ['Tomás Gil, corte', 'Bruno Sáez, corte y barba', 'Leo Paz, barba', 'Nico Vega, corte'],
   },
   {
     category: 'Tatuajes',
     name: 'Tinta Brava',
     service: 'Sesión de tatuaje, 120 min',
-    colors: { '--business': '#f2c230', ...LIGHT },
+    color: '#f2c230',
     clients: ['Juli Soto, boceto', 'Fran Díaz, sesión 2 de 3', 'Meli Ríos, retoque', 'Santi Luna, sesión 1 de 2'],
   },
   {
     category: 'Spa',
     name: 'Spa Laguna',
     service: 'Masaje relajante, 50 min',
-    colors: { '--business': '#bfd9e6', ...LIGHT },
+    color: '#bfd9e6',
     clients: ['Carla Ríos, masaje relajante', 'Lucía Vega, facial', 'Ana Paz, piedras calientes', 'Pablo Gil, masaje'],
   },
 ]
@@ -52,10 +49,10 @@ const times = ['09:00', '10:30', '11:15', '14:00', '15:30', '17:45']
 
 export function BusinessColors() {
   const [selected, setSelected] = useState(businesses[0])
-  const { name, service, clients, colors } = selected
+  const { name, service, clients, color } = selected
 
   return (
-    <Section surface="business" spacing="sm" style={colors as CSSProperties}>
+    <Section surface="business" spacing="sm" style={businessColors(color)}>
       <div className="flex flex-wrap items-end justify-between gap-x-18 gap-y-7 pb-9 lg:pb-14">
         <div className="flex max-w-[600px] flex-col gap-5">
           <Heading as="h2" size="lg">

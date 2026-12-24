@@ -1,5 +1,5 @@
+import { AppointmentList } from '../../common/components/AppointmentList.tsx'
 import { Button } from '../../common/components/Button.tsx'
-import { Card } from '../../common/components/Card.tsx'
 import { ChatBubble } from '../../common/components/ChatBubble.tsx'
 import { Heading } from '../../common/components/Heading.tsx'
 import { Section } from './Section.tsx'
@@ -33,21 +33,7 @@ export function Hero() {
           <ChatBubble direction="received" className="ml-[4%]">
             Te transferí la seña, la viste?
           </ChatBubble>
-          <Card className="mt-4">
-            <p className="pb-2 text-[22px] font-semibold tracking-[-0.02em]">Miércoles 6 de enero</p>
-            <ul className="divide-y divide-divider">
-              {appointments.map(({ time, client, service, status }) => (
-                <li key={time} className="flex items-baseline gap-4 py-3 text-[17px] leading-tight last:pb-0">
-                  <span className="w-[50px] flex-none font-medium tabular-nums">{time}</span>
-                  <span className="flex-1">
-                    <strong className="block font-semibold">{client}</strong>
-                    <span className="text-[15px] text-gray">{service}</span>
-                  </span>
-                  <span className="text-[15px] text-muted">{status}</span>
-                </li>
-              ))}
-            </ul>
-          </Card>
+          <AppointmentList title="Miércoles 6 de enero" appointments={appointments} className="mt-4" />
         </div>
       </div>
     </Section>

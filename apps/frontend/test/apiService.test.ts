@@ -97,3 +97,11 @@ test('no avisa si se cancela o si es silencioso', async () => {
   await assert.rejects(apiService.get(path(401, { code: 'unauthenticated' }), { silent: true }), failsWith('unauthenticated'))
   assert.deepEqual(levels(), [])
 })
+
+test('con una lista en silent, la pantalla maneja esos errores y el resto se avisa', async () => {
+  const silent = ['INVALID_EMAIL_OR_PASSWORD']
+  await assert.rejects(apiService.post(path(401, { code: 'INVALID_EMAIL_OR_PASSWORD' }), {}, { silent }))
+  assert.deepEqual(levels(), [])
+  await assert.rejects(apiService.post(path(500, { code: 'internal_error' }), {}, { silent }))
+  assert.deepEqual(levels(), ['error'])
+})

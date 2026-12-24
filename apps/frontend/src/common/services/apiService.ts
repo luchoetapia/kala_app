@@ -31,6 +31,15 @@ const NOTICES: Record<string, Notice> = {
   read_only: { level: 'warning', message: 'Tu plan venció: podés ver tus datos, pero no modificarlos.' },
   limit_reached: { level: 'warning', message: 'Llegaste al límite de tu plan.' },
   too_many_requests: { level: 'warning', message: 'Hiciste demasiados intentos. Esperá un momento y probá de nuevo.' },
+  INVALID_EMAIL: { level: 'error', message: 'Ese email no es válido. Revisalo e intentá de nuevo.' },
+  INVALID_TOKEN: { level: 'error', message: 'El enlace ya no sirve. Pedí uno nuevo.' },
+  INVALID_BUSINESS: { level: 'error', message: 'Hay datos del negocio que no son válidos. Revisalos.' },
+  PROVIDER_NOT_FOUND: { level: 'info', message: 'Esa forma de ingresar todavía no está disponible. Usá tu email.' },
+  YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_ORGANIZATION: {
+    level: 'info',
+    message: 'Todavía no abrimos el alta de negocios. Escribinos y te avisamos.',
+  },
+  YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_ORGANIZATIONS: { level: 'warning', message: 'Ya tenés un negocio creado.' },
   feature_not_available: { level: 'info', message: 'Tu plan no incluye esta herramienta.' },
 }
 
@@ -51,8 +60,8 @@ function getNotice(error: unknown, method: string): Notice {
 type Options = {
   /** Se muestra como alerta de éxito. */
   successMessage?: string
-  /** No muestra alertas de error: la pantalla se encarga. El error se lanza igual. */
-  silent?: boolean
+  /** No muestra alertas de error, de ninguno o solo de esos `code`: la pantalla se encarga. El error se lanza igual. */
+  silent?: boolean | readonly string[]
   timeoutMs?: number
   /** Para cancelar el pedido; cancelarlo no muestra alertas. */
   signal?: AbortSignal
@@ -93,7 +102,9 @@ async function request<T>(method: string, path: string, body: unknown, options: 
     if (options.successMessage) alertService.success(options.successMessage)
     return data
   } catch (error) {
-    if (!options.silent && !options.signal?.aborted) {
+    const { silent } = options
+    const handledByScreen = Array.isArray(silent) ? error instanceof ApiError && silent.includes(error.code) : silent
+    if (!handledByScreen && !options.signal?.aborted) {
       const { level, message } = getNotice(error, method)
       alertService[level](message)
     }

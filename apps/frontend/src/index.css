@@ -69,6 +69,31 @@
   color: var(--on-business);
 }
 
+@utility hue-range {
+  height: 20px;
+  appearance: none;
+  border-radius: 10px;
+  background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  cursor: pointer;
+
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 28px;
+    height: 28px;
+    border: 3px solid var(--color-ink);
+    border-radius: 50%;
+    background: var(--color-white);
+  }
+
+  &::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+    border: 3px solid var(--color-ink);
+    border-radius: 50%;
+    background: var(--color-white);
+  }
+}
+
 @layer base {
   html {
     color-scheme: light;
