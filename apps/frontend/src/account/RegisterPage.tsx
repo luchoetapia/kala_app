@@ -1,8 +1,8 @@
+import { TERMS_VERSION } from '@kala_app/shared'
 import { useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 import { Button } from '../common/components/Button.tsx'
 import { ChatBubble } from '../common/components/ChatBubble.tsx'
-import { Checkbox } from '../common/components/Checkbox.tsx'
 import { Heading } from '../common/components/Heading.tsx'
 import { Input } from '../common/components/Input.tsx'
 import { useSubmit } from '../common/helpers/useSubmit.ts'
@@ -10,6 +10,7 @@ import { apiService } from '../common/services/apiService.ts'
 import { AccountPage } from './components/AccountPage.tsx'
 import { NewPasswordFields } from './components/NewPasswordFields.tsx'
 import { SocialButtons } from './components/SocialButtons.tsx'
+import { TermsCheckbox } from './components/TermsCheckbox.tsx'
 import { absoluteUrl, HOME } from './session.ts'
 
 export function RegisterPage() {
@@ -20,7 +21,13 @@ export function RegisterPage() {
 
   const { sending, onSubmit } = useSubmit(async ({ name, email, password }) => {
     // Si el email ya tiene cuenta la respuesta es la misma, y se le avisa solo por email.
-    await apiService.post('/api/auth/sign-up/email', { name: name.trim(), email, password, callbackURL: absoluteUrl(HOME) })
+    await apiService.post('/api/auth/sign-up/email', {
+      name: name.trim(),
+      email,
+      password,
+      termsVersion: TERMS_VERSION,
+      callbackURL: absoluteUrl(HOME),
+    })
     await navigate('/revisa-tu-email', { state: { email } })
   })
 
@@ -73,17 +80,12 @@ export function RegisterPage() {
           onBlur={(event) => setInvalidEmail(event.target.value !== '' && !event.target.validity.valid)}
         />
         <NewPasswordFields />
-        <Checkbox ref={termsRef} required>
-          Leí y acepto los{' '}
-          <Link to="/terminos-y-condiciones" target="_blank" className="underline underline-offset-4">
-            términos y condiciones
-          </Link>
-        </Checkbox>
+        <TermsCheckbox ref={termsRef} />
         <Button type="submit" size="lg" disabled={!complete || sending}>
           {sending ? 'Creando tu cuenta…' : 'Crear mi cuenta'}
         </Button>
       </form>
-      <SocialButtons label="o registrate con" canContinue={() => termsRef.current?.reportValidity() ?? false} />
+      <SocialButtons label="o registrate con" termsRef={termsRef} />
     </AccountPage>
   )
 }

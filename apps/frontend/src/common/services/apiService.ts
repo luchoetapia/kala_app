@@ -40,6 +40,7 @@ const NOTICES: Record<string, Notice> = {
     message: 'Todavía no abrimos el alta de negocios. Escribinos y te avisamos.',
   },
   YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_ORGANIZATIONS: { level: 'warning', message: 'Ya tenés un negocio creado.' },
+  terms_outdated: { level: 'warning', message: 'Los términos cambiaron. Recargá la página para ver los nuevos.' },
   feature_not_available: { level: 'info', message: 'Tu plan no incluye esta herramienta.' },
 }
 

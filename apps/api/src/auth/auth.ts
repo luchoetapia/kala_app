@@ -1,5 +1,5 @@
 import { betterAuth } from 'better-auth';
-import { APIError, createAuthMiddleware } from 'better-auth/api';
+import { APIError, createAuthMiddleware, getOAuthState } from 'better-auth/api';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { organization } from 'better-auth/plugins';
 import { createAccessControl } from 'better-auth/plugins/access';
@@ -15,6 +15,7 @@ import * as authSchema from '../db/schema/auth.js';
 import { withBusiness } from '../db/withBusiness.js';
 import { sendEmail } from '../email/sendEmail.js';
 import { env } from '../env.js';
+import { acceptTerms } from '../terms/termsService.js';
 
 const ac = createAccessControl({
     organization: ['update'],
@@ -92,6 +93,21 @@ export const auth = betterAuth({
                 requireEmailVerification: true,
             },
         }),
+    },
+    databaseHooks: {
+        user: {
+            create: {
+                // La casilla del registro llega en el cuerpo o, con Google y Facebook, en el estado de OAuth.
+                after: async ({ id }, ctx) => {
+                    try {
+                        await acceptTerms(id, ctx?.body?.termsVersion ?? (await getOAuthState())?.termsVersion);
+                    } catch (error) {
+                        // La cuenta ya existe: se le vuelve a pedir al ingresar.
+                        console.error('No se guardó la aceptación de los términos:', error);
+                    }
+                },
+            },
+        },
     },
     hooks: {
         // Al crear un negocio no se le pide el subdominio, pero la base lo necesita.

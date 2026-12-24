@@ -1,6 +1,7 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
+import { TERMS_VERSION } from '@kala_app/shared';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, inject, it, vi } from 'vitest';
@@ -9,6 +10,7 @@ import { createApp } from '../src/app.js';
 import { assertRlsActive } from '../src/db/assertRlsActive.js';
 import { db, pool } from '../src/db/client.js';
 import { accounts, users } from '../src/db/schema/auth.js';
+import { termsAcceptances } from '../src/db/schema/terms.js';
 import { sendEmail } from '../src/email/sendEmail.js';
 
 vi.mock('../src/email/sendEmail.js', () => ({ sendEmail: vi.fn() }));
@@ -121,7 +123,11 @@ describe('login social', () => {
         ['e30', Buffer.from(JSON.stringify(payload)).toString('base64url'), 'x'].join('.');
 
     /** Hace el recorrido completo; solo se simulan las respuestas de Google y Meta. */
-    async function social(provider: 'google' | 'facebook', profile: { email?: string; email_verified?: boolean }) {
+    async function social(
+        provider: 'google' | 'facebook',
+        profile: { email?: string; email_verified?: boolean },
+        additionalData?: object,
+    ) {
         const realFetch = globalThis.fetch;
         vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
             const url = new URL(input instanceof Request ? input.url : input);
@@ -138,7 +144,7 @@ describe('login social', () => {
             });
         });
         const start = await call('/sign-in/social', {
-            body: { provider, callbackURL: `${PANEL}/inicio`, errorCallbackURL: `${PANEL}/error` },
+            body: { provider, callbackURL: `${PANEL}/inicio`, errorCallbackURL: `${PANEL}/error`, additionalData },
         });
         const state = new URL((await start.json()).url).searchParams.get('state');
         return call(`/callback/${provider}?code=abc&state=${state}`, { cookie: cookiesOf(start) });
@@ -148,6 +154,11 @@ describe('login social', () => {
         const res = await social('google', { email, email_verified: true });
         expect(res.headers.get('location')).toBe(`${PANEL}/inicio`);
         expect((await sessionOf(cookiesOf(res))).user).toMatchObject({ email, emailVerified: true });
+    });
+
+    it('la casilla de los términos se guarda también al registrarse con Google', async () => {
+        await social('google', { email, email_verified: true }, { termsVersion: TERMS_VERSION });
+        expect(await db.select().from(termsAcceptances)).toMatchObject([{ version: TERMS_VERSION }]);
     });
 
     it('Google verificado se vincula a la cuenta que ya existe', async () => {
@@ -185,6 +196,46 @@ describe('login social', () => {
         const res = await social('facebook', {});
         expect(res.headers.get('location')).toContain('error=email_not_found');
         expect(await db.select().from(users)).toEqual([]);
+    });
+});
+
+describe('términos y condiciones', () => {
+    const me = async (cookie: string) => (await fetch(`${base}/me`, { headers: { cookie } })).json();
+    const accept = (cookie: string, version?: string) =>
+        fetch(`${base}/me/terms`, {
+            method: 'POST',
+            headers: { origin: PANEL, cookie, 'content-type': 'application/json' },
+            body: JSON.stringify({ version }),
+        });
+
+    it('quien los acepta al registrarse queda con versión y fecha', async () => {
+        await signUp({ termsVersion: TERMS_VERSION });
+        const [saved] = await db.select().from(termsAcceptances);
+        expect(saved!.version).toBe(TERMS_VERSION);
+        expect(Math.abs(Date.now() - saved!.acceptedAt.getTime())).toBeLessThan(60_000);
+        expect((await me(cookiesOf(await call(lastLink())))).termsAccepted).toBe(true);
+    });
+
+    it('quien no aceptó la versión vigente los acepta después, y repetirlo conserva la fecha', async () => {
+        await signUp({ termsVersion: 'vieja' });
+        const cookie = cookiesOf(await call(lastLink()));
+        expect((await me(cookie)).termsAccepted).toBe(false);
+
+        expect((await accept('', TERMS_VERSION)).status).toBe(401);
+        for (const version of ['vieja', undefined]) expect((await accept(cookie, version)).status).toBe(409);
+        expect(await db.select().from(termsAcceptances)).toEqual([]);
+
+        expect((await accept(cookie, TERMS_VERSION)).status).toBe(204);
+        const first = await db.select().from(termsAcceptances);
+        expect((await accept(cookie, TERMS_VERSION)).status).toBe(204);
+        expect(await db.select().from(termsAcceptances)).toEqual(first);
+        expect((await me(cookie)).termsAccepted).toBe(true);
+    });
+
+    it('la API no puede cambiar ni borrar una aceptación', async () => {
+        await signUp({ termsVersion: TERMS_VERSION });
+        await expect(db.update(termsAcceptances).set({ version: 'otra' })).rejects.toThrow();
+        await expect(db.delete(termsAcceptances)).rejects.toThrow();
     });
 });
 

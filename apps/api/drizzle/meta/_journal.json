@@ -29,6 +29,13 @@
       "when": 1798080087731,
       "tag": "0003_business_branding",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798083063178,
+      "tag": "0004_terms_acceptances",
+      "breakpoints": true
     }
   ]
 }

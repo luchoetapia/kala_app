@@ -7,6 +7,7 @@ import { auth } from './auth/auth.js';
 import { env } from './env.js';
 import { handleErrors } from './handleErrors.js';
 import { getMe } from './routes/me.js';
+import { postTerms } from './routes/terms.js';
 
 export function createApp() {
     const app = express();
@@ -23,6 +24,7 @@ export function createApp() {
         res.json({ ok: true });
     });
     app.get('/me', getMe);
+    app.post('/me/terms', postTerms);
 
     app.use(handleErrors);
 

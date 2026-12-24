@@ -11,6 +11,8 @@ export type Business = {
 
 export type Me = {
   user: { name: string; email: string }
+  /** Los vigentes: si cambian, vuelve a ser false. */
+  termsAccepted: boolean
   businesses: Business[]
   active: {
     businessId: string
@@ -45,7 +47,15 @@ export async function guestLoader() {
 export async function setupLoader() {
   const me = await getMe()
   if (!me) return redirect('/ingresar')
-  return me.active ? redirect(HOME) : null
+  // El panel resuelve lo que falte.
+  return me.active || !me.termsAccepted ? redirect(HOME) : null
+}
+
+/** Aceptar los términos: con sesión y sin haberlos aceptado. */
+export async function termsLoader() {
+  const me = await getMe()
+  if (!me) return redirect('/ingresar')
+  return me.termsAccepted ? redirect(HOME) : null
 }
 
 /** Todo lo que necesita un negocio. */
@@ -53,5 +63,6 @@ export async function businessLoader({ request }: LoaderFunctionArgs) {
   const me = await getMe()
   // Un enlace de verificación vencido vuelve acá con `?error=`: lo explica la pantalla de ingreso.
   if (!me) return redirect(`/ingresar${new URL(request.url).search}`)
+  if (!me.termsAccepted) return redirect('/aceptar-terminos')
   return me.active ? me : redirect('/configurar-negocio')
 }
