@@ -13,10 +13,12 @@ type Props = {
   /** Nivel en la página; el tamaño se elige aparte. */
   as: 'h1' | 'h2' | 'h3'
   size: keyof typeof sizes
+  /** Con el color del negocio. */
+  brand?: boolean
   /** Solo para ubicarlo: ancho y márgenes. */
   className?: string
 }
 
-export function Heading({ children, as: Tag, size, className = '' }: Props) {
-  return <Tag className={`font-semibold text-balance ${sizes[size]} ${className}`}>{children}</Tag>
+export function Heading({ children, as: Tag, size, brand, className = '' }: Props) {
+  return <Tag className={`font-semibold text-balance ${sizes[size]} ${brand ? 'text-brand-text' : ''} ${className}`}>{children}</Tag>
 }

@@ -44,7 +44,7 @@ export function UserMenu({ collapsed }: { collapsed: boolean }) {
           <button
             type="submit"
             disabled={sending}
-            className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-[10px] px-3 font-semibold transition-colors hover:bg-soft disabled:opacity-50"
+            className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-[10px] px-3 font-semibold transition-colors not-disabled:hover:bg-hover not-disabled:hover:text-on-hover disabled:opacity-50"
           >
             <Icon name="logOut" className="size-5" />
             {sending ? 'Cerrando…' : 'Cerrar sesión'}

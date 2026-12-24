@@ -5,6 +5,7 @@ import { serviceSchema, type ServiceValues } from '@kala_app/shared';
 /** Un servicio que ofrece el negocio. No se borra: se desactiva, porque los turnos lo siguen usando. */
 export class Service implements ServiceValues {
     readonly name: string;
+    readonly description: string | null;
     readonly category: string | null;
     readonly durationMinutes: number;
     readonly price: number | null;
@@ -17,6 +18,7 @@ export class Service implements ServiceValues {
         values: ServiceValues,
     ) {
         this.name = values.name;
+        this.description = values.description;
         this.category = values.category;
         this.durationMinutes = values.durationMinutes;
         this.price = values.price;

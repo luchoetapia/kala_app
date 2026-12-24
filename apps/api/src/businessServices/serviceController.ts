@@ -1,9 +1,13 @@
 import type { RequestHandler } from 'express';
 
-import { createService, getService, getServices, updateService } from './serviceService.js';
+import { createService, getCategories, getService, getServices, updateService } from './serviceService.js';
 
 export const listServicesPage: RequestHandler = async (req, res) => {
     res.json(await getServices(res.locals.ctx, req.query));
+};
+
+export const listServiceCategories: RequestHandler = async (_req, res) => {
+    res.json(await getCategories(res.locals.ctx));
 };
 
 export const getServiceById: RequestHandler<{ id: string }> = async (req, res) => {

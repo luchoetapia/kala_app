@@ -1,3 +1,4 @@
+import type { Feature } from '@kala_app/shared'
 import { type LoaderFunctionArgs, redirect } from 'react-router'
 import { ApiError, apiService } from '../common/services/apiService.ts'
 
@@ -18,7 +19,7 @@ export type Me = {
   active: {
     businessId: string
     plan: { key: string; fullAccessUntil: string | null; isTrial: boolean } | null
-    access: { readOnly: boolean }
+    access: { features: Feature[]; readOnly: boolean }
   } | null
 }
 

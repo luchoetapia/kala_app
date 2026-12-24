@@ -23,9 +23,11 @@ const admin = drizzle(adminPool);
 const A = 'services-a';
 const B = 'services-b';
 const C = 'services-c';
-const firstPage = { page: 1, pageSize: 20 };
+const D = 'services-d';
+const firstPage = { page: 1, pageSize: 20, search: '', sort: 'name' } as const;
 const values = {
     name: 'Corte',
+    description: 'Con lavado',
     category: 'Pelo',
     durationMinutes: 45,
     price: 15000.5,
@@ -34,11 +36,11 @@ const values = {
 };
 
 beforeAll(async () => {
-    await admin.insert(businesses).values([A, B, C].map((id) => ({ id, name: id, slug: id, createdAt: new Date() })));
+    await admin.insert(businesses).values([A, B, C, D].map((id) => ({ id, name: id, slug: id, createdAt: new Date() })));
 });
 
 afterAll(async () => {
-    await admin.delete(businesses).where(inArray(businesses.id, [A, B, C]));
+    await admin.delete(businesses).where(inArray(businesses.id, [A, B, C, D]));
     await adminPool.end();
     await pool.end();
 });
@@ -133,6 +135,31 @@ describe('/services', () => {
         });
     });
 
+    it('busca en nombre y descripción, y ordena por nombre o precio', async () => {
+        const list = async (query: string) => {
+            const { body } = await request({ businessId: D }, 'GET', query);
+            return [body.total, ...body.items.map((s: Service) => s.name)];
+        };
+        for (const [name, price, description, category] of [
+            ['Ácido', 300, null, 'Uñas'],
+            ['balayage', null, 'Dura 50% más', 'Color'],
+            ['Zócalo', 100, 'Color sin AMONÍACO', 'Color'],
+            ['Corte', 200, null, null],
+        ] as const) {
+            await request({ businessId: D }, 'POST', '', { ...values, name, price, description, category });
+        }
+        expect(await list('')).toEqual([4, 'Ácido', 'balayage', 'Corte', 'Zócalo']);
+        expect(await list('?sort=-name')).toEqual([4, 'Zócalo', 'Corte', 'balayage', 'Ácido']);
+        expect(await list('?sort=price')).toEqual([4, 'Zócalo', 'Corte', 'Ácido', 'balayage']);
+        expect(await list('?sort=-price')).toEqual([4, 'Ácido', 'Corte', 'Zócalo', 'balayage']);
+        expect(await list('?search=amoniaco')).toEqual([1, 'Zócalo']);
+        expect(await list('?search=ACIDO&pageSize=1')).toEqual([1, 'Ácido']);
+        expect(await list('?search=%25')).toEqual([1, 'balayage']);
+        expect(await list('?search=nada')).toEqual([0]);
+
+        expect((await request({ businessId: D }, 'GET', '/categories')).body).toEqual(['Color', 'Uñas']);
+    });
+
     it('trae uno solo, también a una profesional, pero no el de otro negocio', async () => {
         const { body: service } = await request({}, 'POST', '', values);
         expect(await request({ role: 'professional' }, 'GET', `/${service.id}`)).toEqual({ status: 200, body: service });
@@ -156,6 +183,7 @@ describe('/services', () => {
         ['GET', '?page=0', undefined],
         ['GET', '?pageSize=101', undefined],
         ['GET', '?page=x', undefined],
+        ['GET', '?sort=category', undefined],
         ['GET', '/no-es-un-id', undefined],
         ['POST', '', { name: 'Corte' }],
         ['PATCH', '/no-es-un-id', { price: 1 }],

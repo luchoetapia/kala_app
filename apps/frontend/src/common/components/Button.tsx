@@ -5,9 +5,10 @@ const base =
   'inline-flex cursor-pointer items-center justify-center font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50'
 
 const variants = {
-  primary: 'border border-brand-edge bg-brand text-on-brand not-disabled:hover:bg-brand/85',
-  outline: 'border border-current not-disabled:hover:bg-soft',
-  subtle: 'border border-divider not-disabled:hover:bg-soft',
+  primary: 'border border-brand-edge bg-brand text-on-brand not-disabled:hover:bg-brand-hover not-disabled:hover:text-on-brand-hover',
+  outline: 'border border-current not-disabled:hover:bg-hover not-disabled:hover:text-on-hover',
+  subtle: 'border border-divider not-disabled:hover:bg-hover not-disabled:hover:text-on-hover',
+  ghost: 'not-disabled:hover:bg-hover not-disabled:hover:text-on-hover',
   text: 'underline underline-offset-4 not-disabled:hover:decoration-2',
 }
 
@@ -15,9 +16,11 @@ const sizes = {
   sm: 'min-h-11 rounded-xl text-base',
   md: 'min-h-12 rounded-xl text-[17px]',
   lg: 'min-h-14 rounded-[14px] text-lg',
+  /** Solo un ícono: lleva `aria-label`. */
+  icon: 'size-11 flex-none rounded-xl',
 }
 
-const paddings = { sm: 'px-4', md: 'px-5', lg: 'px-7' }
+const paddings = { sm: 'px-4', md: 'px-5', lg: 'px-7', icon: '' }
 
 type Props = {
   children: ReactNode

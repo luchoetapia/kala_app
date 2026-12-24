@@ -22,5 +22,14 @@ test('el texto y el borde se leen sobre colores claros y oscuros', () => {
     '--business': '#F2C230',
     '--on-business': '#111111',
     '--business-edge': '#111111',
+    '--business-text': '#111111',
+  })
+  assert.deepEqual(businessColors('#3B4BA3', '#DDE3F7'), {
+    '--business': '#3B4BA3',
+    '--on-business': '#FFFFFF',
+    '--business-edge': '#3B4BA3',
+    '--business-text': '#3B4BA3',
+    '--business-hover': '#DDE3F7',
+    '--on-business-hover': '#111111',
   })
 })

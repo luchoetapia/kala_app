@@ -13,6 +13,20 @@ export function formatMoney(amount: number): string {
     .replace(/\s/g, '')
 }
 
+/** Lo que alguien escribe como precio: 45000, 45.000, 1.234,50 o 1234.50; NaN si no se entiende. */
+export function parseMoney(text: string): number {
+  const amount = text.replace(/[$\s]/g, '')
+  if (/^(\d+|\d{1,3}(\.\d{3})+)(,\d{1,2})?$/.test(amount)) return Number(amount.replaceAll('.', '').replace(',', '.'))
+  return /^\d+\.\d{1,2}$/.test(amount) ? Number(amount) : NaN
+}
+
+/** 45 min, 2 h o 1 h 30 min. */
+export function formatDuration(minutes: number): string {
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  return [hours && `${hours} h`, rest && `${rest} min`].filter(Boolean).join(' ')
+}
+
 const DATE_STYLES = {
   /** mar 5 */
   short: { weekday: 'short', day: 'numeric' },

@@ -17,6 +17,11 @@
   --color-soft: var(--color-mist);
   --color-muted: var(--color-graphite);
   --color-divider: var(--color-line);
+  --color-brand-text: currentcolor;
+  --color-hover: var(--color-soft);
+  --color-on-hover: currentcolor;
+  --color-brand-hover: color-mix(in srgb, var(--color-brand) 85%, transparent);
+  --color-on-brand-hover: var(--color-on-brand);
 
   /* Solo para avisar: error o deuda, stock bajo, cobrado */
   --color-danger: #b42318;
@@ -24,7 +29,7 @@
   --color-success: #1f7a4d;
 }
 
-/* El color de un negocio se pone en un contenedor con --business, --on-business y --business-edge */
+/* Los colores de un negocio se ponen en un contenedor con lo que devuelve businessColors (common/helpers/color.ts) */
 @utility surface-white {
   --color-brand: var(--business, var(--color-ink));
   --color-on-brand: var(--on-business, var(--color-white));
@@ -32,6 +37,11 @@
   --color-soft: var(--color-mist);
   --color-muted: var(--color-graphite);
   --color-divider: var(--color-line);
+  --color-brand-text: var(--business-text, currentcolor);
+  --color-hover: var(--business-hover, var(--color-soft));
+  --color-on-hover: var(--on-business-hover, currentcolor);
+  --color-brand-hover: var(--business-hover, color-mix(in srgb, var(--color-brand) 85%, transparent));
+  --color-on-brand-hover: var(--on-business-hover, var(--color-on-brand));
   background-color: var(--color-white);
   color: var(--color-ink);
 }
@@ -43,6 +53,11 @@
   --color-soft: var(--color-white);
   --color-muted: var(--color-graphite);
   --color-divider: var(--color-line);
+  --color-brand-text: var(--business-text, currentcolor);
+  --color-hover: var(--business-hover, var(--color-soft));
+  --color-on-hover: var(--on-business-hover, currentcolor);
+  --color-brand-hover: var(--business-hover, color-mix(in srgb, var(--color-brand) 85%, transparent));
+  --color-on-brand-hover: var(--on-business-hover, var(--color-on-brand));
   background-color: var(--color-mist);
   color: var(--color-ink);
 }
@@ -54,6 +69,11 @@
   --color-soft: var(--color-graphite);
   --color-muted: var(--color-line);
   --color-divider: var(--color-graphite);
+  --color-brand-text: currentcolor;
+  --color-hover: var(--color-soft);
+  --color-on-hover: currentcolor;
+  --color-brand-hover: color-mix(in srgb, var(--color-brand) 85%, transparent);
+  --color-on-brand-hover: var(--color-on-brand);
   background-color: var(--color-ink);
   color: var(--color-white);
 }
@@ -65,6 +85,11 @@
   --color-soft: color-mix(in srgb, var(--on-business) 14%, transparent);
   --color-muted: var(--on-business);
   --color-divider: var(--on-business);
+  --color-brand-text: currentcolor;
+  --color-hover: var(--color-soft);
+  --color-on-hover: currentcolor;
+  --color-brand-hover: color-mix(in srgb, var(--color-brand) 85%, transparent);
+  --color-on-brand-hover: var(--color-on-brand);
   background-color: var(--business);
   color: var(--on-business);
 }

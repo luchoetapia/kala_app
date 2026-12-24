@@ -1,3 +1,5 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
 import { createBrowserRouter, Navigate } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { AcceptTermsPage } from './account/AcceptTermsPage.tsx'
@@ -19,6 +21,13 @@ import { PanelHomePage } from './panel/PanelHomePage.tsx'
 import { PanelLayout } from './panel/PanelLayout.tsx'
 import { SectionPage } from './panel/SectionPage.tsx'
 import { SECTIONS } from './panel/sections.ts'
+import { ServicesPage } from './panel/services/ServicesPage.tsx'
+
+// `apiService` avisa en cada intento fallido: reintentar solo repetiría el aviso.
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+/** Las secciones que ya tienen su pantalla. */
+const sectionPages: Record<string, ReactNode> = { '/panel/servicios': <ServicesPage /> }
 
 const router = createBrowserRouter([
   {
@@ -49,7 +58,10 @@ const router = createBrowserRouter([
         element: <PanelLayout />,
         children: [
           { index: true, element: <PanelHomePage /> },
-          ...SECTIONS.slice(1).map((section) => ({ path: section.path, element: <SectionPage section={section} /> })),
+          ...SECTIONS.slice(1).map((section) => ({
+            path: section.path,
+            element: sectionPages[section.path] ?? <SectionPage section={section} />,
+          })),
           { path: '*', element: <Navigate to="/panel" replace /> },
         ],
       },
@@ -60,10 +72,10 @@ const router = createBrowserRouter([
 
 function App() {
   return (
-    <>
+    <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
       <AlertList />
-    </>
+    </QueryClientProvider>
   )
 }
 

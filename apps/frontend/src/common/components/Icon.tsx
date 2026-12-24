@@ -28,10 +28,22 @@ const icons = {
       <path d="M8 18c.5-1.8 2-2.7 4-2.7s3.5.9 4 2.7M9.5 6V3h5v3" />
     </>
   ),
+  tag: <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H12l8.5 8.5-8 8L4 12zM8.5 8.5v.01" />,
+  edit: <path d="M4 20l1-4.5L16.5 4 20 7.5 8.5 19zM14 6.5l3.5 3.5" />,
+  search: (
+    <>
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="M15.5 15.5L20 20" />
+    </>
+  ),
   logOut: <path d="M14 4H5v16h9M10 12h11M17.5 8.5L21 12l-3.5 3.5" />,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
   chevronLeft: <path d="M14.5 6l-6 6 6 6" />,
+  chevronRight: <path d="M9.5 6l6 6-6 6" />,
+  chevronDown: <path d="M6 9.5l6 6 6-6" />,
+  chevronsLeft: <path d="M11.5 6l-6 6 6 6M18.5 6l-6 6 6 6" />,
+  chevronsRight: <path d="M5.5 6l6 6-6 6M12.5 6l6 6-6 6" />,
   chevrons: <path d="M8 9.5l4-4 4 4M8 14.5l4 4 4-4" />,
   eye: (
     <>

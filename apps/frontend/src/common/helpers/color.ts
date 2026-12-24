@@ -50,10 +50,14 @@ export const textOn = (hex: string) => (isDark(hex) ? WHITE : INK)
 export const menuColors = (secondary: string) => ({ backgroundColor: secondary, color: textOn(secondary) })
 
 /** Las variables que esperan las clases `surface-*` para usar el color de un negocio. */
-export const businessColors = (hex: string) =>
+export const businessColors = (hex: string, secondary?: string) =>
   ({
     '--business': hex,
     '--on-business': textOn(hex),
     // Un color claro no se distingue del blanco: el borde va en tinta.
     '--business-edge': contrastWithWhite(hex) >= 3 ? hex : INK,
+    // Como texto sobre blanco: si no se lee, va en tinta.
+    '--business-text': isDark(hex) ? hex : INK,
+    // Con el secundario, los botones y las tarjetas lo usan al pasar el mouse.
+    ...(secondary && { '--business-hover': secondary, '--on-business-hover': textOn(secondary) }),
   }) as CSSProperties

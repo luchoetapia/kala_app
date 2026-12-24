@@ -1,15 +1,19 @@
-import { pageSchema, type ServiceValues } from '@kala_app/shared';
+import { servicesQuerySchema, type ServiceValues } from '@kala_app/shared';
 import { z } from 'zod';
 
 import { assertOwner, assertWritable } from '../access/assert.js';
 import type { Ctx } from '../business/context.js';
 import { withBusiness } from '../db/withBusiness.js';
 import { Service } from './Service.js';
-import { findService, listServices, saveService } from './serviceRepository.js';
+import { findService, listCategories, listServices, saveService } from './serviceRepository.js';
 
-export function getServices(ctx: Ctx, query: z.input<typeof pageSchema>) {
-    const page = pageSchema.parse(query);
-    return withBusiness(ctx.businessId, (tx) => listServices(tx, page));
+export function getServices(ctx: Ctx, query: z.input<typeof servicesQuerySchema>) {
+    const filters = servicesQuerySchema.parse(query);
+    return withBusiness(ctx.businessId, (tx) => listServices(tx, filters));
+}
+
+export function getCategories(ctx: Ctx) {
+    return withBusiness(ctx.businessId, listCategories);
 }
 
 /** null si el negocio no tiene ese servicio. */

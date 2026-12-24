@@ -12,6 +12,7 @@ export const services = pgTable(
             .references(() => businesses.id, { onDelete: 'cascade' }),
         id: uuid('id').notNull(),
         name: text('name').notNull(),
+        description: text('description'),
         category: text('category'),
         durationMinutes: integer('duration_minutes').notNull(),
         // null es "a presupuestar".
