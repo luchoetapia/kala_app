@@ -1,10 +1,12 @@
 import type { Access, Feature, Limit } from '@kala_app/shared';
 
+import type { Role } from '../business/context.js';
+
 type WithAccess = { access: Access };
 
 export class AccessError extends Error {
     constructor(
-        readonly code: 'feature_not_available' | 'limit_reached' | 'read_only',
+        readonly code: 'feature_not_available' | 'limit_reached' | 'read_only' | 'owner_only',
         readonly details: { feature?: Feature; limit?: Limit; max?: number } = {},
     ) {
         super(code);
@@ -14,6 +16,10 @@ export class AccessError extends Error {
 // Se llaman desde los servicios: el chat de IA y el MCP no pasan por las rutas.
 export function assertFeature({ access }: WithAccess, feature: Feature) {
     if (!access.features.includes(feature)) throw new AccessError('feature_not_available', { feature });
+}
+
+export function assertOwner({ role }: { role: Role }) {
+    if (role !== 'owner') throw new AccessError('owner_only');
 }
 
 export function assertWritable({ access }: WithAccess) {

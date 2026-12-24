@@ -5,25 +5,16 @@ import {
     index,
     integer,
     jsonb,
-    numeric,
     pgPolicy,
-    pgRole,
     pgTable,
     text,
-    timestamp,
     unique,
     uuid,
 } from 'drizzle-orm/pg-core';
 
+import { createdAt, instant, kalaApp, money, ownBusiness } from '../columns.js';
 import { businesses } from './auth.js';
 
-const kalaApp = pgRole('kala_app').existing();
-const ownBusiness = sql`business_id = current_setting('app.business_id', true)`;
-
-const instant = (name: string) => timestamp(name, { withTimezone: true });
-const money = (name: string) => numeric(name, { precision: 12, scale: 2, mode: 'number' });
-
-const createdAt = instant('created_at').defaultNow().notNull();
 const updatedAt = instant('updated_at')
     .defaultNow()
     .$onUpdate(() => new Date())

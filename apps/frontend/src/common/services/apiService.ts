@@ -29,6 +29,8 @@ const NOTICES: Record<string, Notice> = {
   unauthenticated: { level: 'warning', message: 'Tu sesión venció. Volvé a ingresar.' },
   no_business: { level: 'warning', message: 'Todavía no formás parte de ningún negocio.' },
   read_only: { level: 'warning', message: 'Tu plan venció: podés ver tus datos, pero no modificarlos.' },
+  owner_only: { level: 'warning', message: 'Solo la dueña del negocio puede hacer este cambio.' },
+  not_found: { level: 'error', message: 'No encontramos lo que buscás. Puede que ya no exista.' },
   limit_reached: { level: 'warning', message: 'Llegaste al límite de tu plan.' },
   too_many_requests: { level: 'warning', message: 'Hiciste demasiados intentos. Esperá un momento y probá de nuevo.' },
   INVALID_EMAIL: { level: 'error', message: 'Ese email no es válido. Revisalo e intentá de nuevo.' },

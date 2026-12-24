@@ -4,9 +4,11 @@ import express from 'express';
 import helmet from 'helmet';
 
 import { auth } from './auth/auth.js';
+import { requireBusiness } from './business/requireBusiness.js';
 import { env } from './env.js';
 import { handleErrors } from './handleErrors.js';
 import { getMe } from './routes/me.js';
+import { servicesRouter } from './routes/services.js';
 import { postTerms } from './routes/terms.js';
 
 export function createApp() {
@@ -25,6 +27,7 @@ export function createApp() {
     });
     app.get('/me', getMe);
     app.post('/me/terms', postTerms);
+    app.use('/services', requireBusiness, servicesRouter);
 
     app.use(handleErrors);
 

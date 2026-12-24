@@ -76,7 +76,8 @@ afterAll(async () => {
 async function http(cookie: string, path: string, body?: object) {
     const res = await fetch(base + path, {
         method: body ? 'POST' : 'GET',
-        headers: { origin: PANEL, cookie, ...(body && { 'content-type': 'application/json' }) },
+        // Los comandos frenan el proceso varios segundos: una conexión reutilizada ya estaría cerrada.
+        headers: { origin: PANEL, cookie, connection: 'close', ...(body && { 'content-type': 'application/json' }) },
         body: body && JSON.stringify(body),
     });
     const text = await res.text();
