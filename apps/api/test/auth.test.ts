@@ -74,6 +74,15 @@ describe('email y contraseña', () => {
         expect(await sessionOf(cookie)).toBeNull();
     });
 
+    it('al abrir el enlace queda adentro, y el enlace no sirve para entrar otra vez', async () => {
+        await signUp({ callbackURL: `${PANEL}/negocio` });
+        const res = await call(lastLink());
+        expect(res.headers.get('location')).toBe(`${PANEL}/negocio`);
+        expect((await sessionOf(cookiesOf(res))).user.email).toBe(email);
+
+        expect(await sessionOf(cookiesOf(await call(lastLink())))).toBeNull();
+    });
+
     it('si intenta entrar sin verificar, le vuelve a llegar el enlace', async () => {
         await signUp();
         vi.mocked(sendEmail).mockClear();

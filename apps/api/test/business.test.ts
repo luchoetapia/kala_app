@@ -183,7 +183,7 @@ describe('equipo', () => {
 });
 
 describe('crear negocios por la API', () => {
-    const data = { name: 'Nuevo', slug: 'nuevo', timezone: 'America/Argentina/Buenos_Aires' };
+    const data = { name: 'Nuevo', slug: 'nuevo', industries: [] };
 
     it('con el registro cerrado no se puede, ni pasando el id de otra persona', async () => {
         const cookie = await login('bel');
@@ -193,12 +193,88 @@ describe('crear negocios por la API', () => {
         expect(await admin.select().from(businesses)).toEqual([]);
     });
 
-    it('con el registro abierto nace en Esencial y solo lectura', async () => {
+    it('con el registro abierto nace en Esencial con 14 días de prueba', async () => {
         flags.openSignup = true;
         const cookie = await login('bel');
         expect((await org(cookie, 'create', data)).status).toBe(200);
-        expect((await http(cookie, '/me')).body.active).toMatchObject({ role: 'owner', access: { readOnly: true, features: [], limits: { professionals: 2 } } });
+        const { active } = (await http(cookie, '/me')).body;
+        expect(active).toMatchObject({
+            role: 'owner',
+            plan: { key: 'esencial', isTrial: true },
+            access: { readOnly: false, features: [], limits: { professionals: 2 } },
+        });
+        const days = (new Date(active.plan.fullAccessUntil).getTime() - Date.now()) / DAY;
+        expect(days).toBeGreaterThan(13.9);
+        expect(days).toBeLessThanOrEqual(14);
+
+        await admin.update(subscriptions).set({ fullAccessUntil: ago(0) });
         expect(await http(cookie, '/probe', {})).toMatchObject({ status: 403, body: { code: 'read_only' } });
+    });
+
+    it('al contratar deja de ser prueba', async () => {
+        flags.openSignup = true;
+        await addPrice(admin, { itemKey: 'esencial', amount: 100, validFrom: ago(1) });
+        const cookie = await login('bel');
+        await org(cookie, 'create', data);
+        await setPlan(admin, { slug: 'nuevo', planKey: 'esencial', fullAccessUntil: ago(-30) });
+        expect((await http(cookie, '/me')).body.active.plan).toMatchObject({ key: 'esencial', isTrial: false });
+    });
+
+    it('guarda rubros y colores, y arma el subdominio con el nombre', async () => {
+        flags.openSignup = true;
+        const cookie = await login('bel');
+        const form = { name: ' Uñas & Más ', industries: ['nails', 'spa'], primaryColor: '#3B4BA3', secondaryColor: '#DDE3F7' };
+        expect((await org(cookie, 'create', form)).status).toBe(200);
+        expect((await admin.select().from(businesses))[0]).toMatchObject({
+            slug: 'unas-mas',
+            industries: ['nails', 'spa'],
+            timezone: 'America/Argentina/Buenos_Aires',
+        });
+        expect((await http(cookie, '/me')).body.businesses[0]).toMatchObject({ primaryColor: '#3B4BA3', secondaryColor: '#DDE3F7' });
+
+        expect((await org(cookie, 'update', { data: { primaryColor: null, secondaryColor: null } })).status).toBe(200);
+        expect((await http(cookie, '/me')).body.businesses[0]).toMatchObject({ primaryColor: null, secondaryColor: null });
+    });
+
+    it.each([
+        ['Estudio', /^estudio-[0-9a-f]{4}$/],
+        ['Admin', /^admin-[0-9a-f]{4}$/],
+        ['💅', /^negocio-[0-9a-f]{4}$/],
+        ['Peluquería '.repeat(7), /^(peluqueria-){3}pe$/],
+    ])('si el nombre "%s" no sirve tal cual, igual consigue un subdominio', async (name, slug) => {
+        flags.openSignup = true;
+        await login('ana');
+        await newBusiness('estudio', 'ana@example.com');
+        const cookie = await login('bel');
+        expect(await org(cookie, 'create', { name, industries: [] })).toMatchObject({ status: 200, body: { slug: expect.stringMatching(slug) } });
+    });
+
+    it.each([{ industries: ['medicina'] }, { primaryColor: 'azul' }, { secondaryColor: '#FFF' }, { name: '   ' }])('rechaza %o', async (bad) => {
+        flags.openSignup = true;
+        const cookie = await login('bel');
+        expect((await org(cookie, 'create', { ...data, industries: [], ...bad })).status).toBe(400);
+        await newBusiness('estudio');
+        expect((await org(cookie, 'update', { organizationId: (await admin.select().from(businesses))[0]!.id, data: bad })).status).toBe(400);
+    });
+
+    it('un solo negocio propio por cuenta, sin contar donde es profesional', async () => {
+        flags.openSignup = true;
+        const bel = await login('bel');
+        const { id } = await newBusiness('estudio');
+        expect((await org(bel, 'create', data)).status).toBe(403);
+
+        const ana = await join(bel, id, 'ana');
+        expect((await org(ana, 'create', data)).status).toBe(200);
+    });
+
+    it('si falla la suscripción no queda un negocio a medias', async () => {
+        flags.openSignup = true;
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+        await admin.delete(catalogItems);
+        const cookie = await login('bel');
+        expect((await org(cookie, 'create', data)).status).toBe(500);
+        log.mockRestore();
+        expect(await admin.select().from(businesses)).toEqual([]);
     });
 
     it.each(['admin', 'ab', 'Con Espacios', '-guion', 'dos--guiones', 'x'.repeat(41)])('rechaza el subdominio "%s"', async (slug) => {

@@ -18,6 +18,7 @@ export const getMe: RequestHandler = async (req, res) => {
         active: ctx && {
             businessId: ctx.businessId,
             role: ctx.role,
+            plan: ctx.plan,
             access: { features: ctx.access.features, limits: ctx.access.limits, readOnly: ctx.access.readOnly },
         },
     });

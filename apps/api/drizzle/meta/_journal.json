@@ -22,6 +22,13 @@
       "when": 1797955047015,
       "tag": "0002_grant_api_role",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798080087731,
+      "tag": "0003_business_branding",
+      "breakpoints": true
     }
   ]
 }

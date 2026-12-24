@@ -7,11 +7,20 @@ import { businesses, memberships } from '../db/schema/auth.js';
 import { withBusiness } from '../db/withBusiness.js';
 
 export type Role = 'owner' | 'professional';
-export type Ctx = { userId: string; businessId: string; role: Role; access: Access };
+/** Solo para mostrar; lo que se puede usar lo decide `access`. */
+export type Plan = { key: string; fullAccessUntil: Date | null; isTrial: boolean };
+export type Ctx = { userId: string; businessId: string; role: Role; access: Access; plan: Plan | null };
 
 export async function getMemberships(userId: string) {
     const rows = await db
-        .select({ id: businesses.id, name: businesses.name, slug: businesses.slug, role: memberships.role })
+        .select({
+            id: businesses.id,
+            name: businesses.name,
+            slug: businesses.slug,
+            primaryColor: businesses.primaryColor,
+            secondaryColor: businesses.secondaryColor,
+            role: memberships.role,
+        })
         .from(memberships)
         .innerJoin(businesses, eq(businesses.id, memberships.businessId))
         .where(eq(memberships.userId, userId))
@@ -28,12 +37,12 @@ export async function getContext(
 ): Promise<Ctx | null> {
     const active = activeBusinessId ? own.find((b) => b.id === activeBusinessId) : own[0];
     if (!active) return null;
-    return { userId, businessId: active.id, role: active.role, access: await getAccess(active.id) };
+    return { userId, businessId: active.id, role: active.role, ...(await getPlanAndAccess(active.id)) };
 }
 
-async function getAccess(businessId: string): Promise<Access> {
+async function getPlanAndAccess(businessId: string): Promise<Pick<Ctx, 'plan' | 'access'>> {
     const now = new Date();
-    const access = await withBusiness(businessId, async (tx) => {
+    const { subscription, access } = await withBusiness(businessId, async (tx) => {
         const [subscription] = await tx.select().from(subscriptions);
         const addons = await tx
             .select()
@@ -41,10 +50,20 @@ async function getAccess(businessId: string): Promise<Access> {
             .where(or(isNull(businessAddons.endsAt), gt(businessAddons.endsAt, now)));
         const keys = [...addons.map((a) => a.addonKey), ...(subscription ? [subscription.planKey] : [])];
         const catalog = await tx.select().from(catalogItems).where(inArray(catalogItems.key, keys));
-        return resolveAccess({ subscription, addons, catalog, now });
+        return { subscription, access: resolveAccess({ subscription, addons, catalog, now }) };
     });
     if (access.unknownKeys.length) {
         console.error(`Catálogo con claves desconocidas (negocio ${businessId}):`, access.unknownKeys);
     }
-    return access;
+    return {
+        access,
+        plan: subscription
+            ? {
+                key: subscription.planKey,
+                fullAccessUntil: subscription.fullAccessUntil,
+                // Quien todavía no contrató no tiene precio pactado.
+                isTrial: subscription.agreedPrice === null && subscription.fullAccessUntil !== null,
+            }
+            : null,
+    };
 }

@@ -1,3 +1,4 @@
+import { hexColorSchema, INDUSTRIES } from '@kala_app/shared';
 import { z } from 'zod';
 
 const RESERVED = ['app', 'api', 'www', 'admin', 'mail', 'static', 'kala', 'cala'];
@@ -18,3 +19,15 @@ export const timezoneSchema = z.string().refine((timeZone) => {
         return false;
     }
 }, 'Zona horaria desconocida');
+
+export const DEFAULT_TIMEZONE = 'America/Argentina/Buenos_Aires';
+
+/** Lo que la dueña puede cargar o editar. Un color en null vuelve a los de Cala. */
+export const businessFieldsSchema = z.object({
+    name: z.string().trim().min(1).max(80).optional(),
+    slug: slugSchema.optional(),
+    timezone: timezoneSchema.optional(),
+    industries: z.array(z.enum(INDUSTRIES)).max(INDUSTRIES.length).optional(),
+    primaryColor: hexColorSchema.nullish(),
+    secondaryColor: hexColorSchema.nullish(),
+});

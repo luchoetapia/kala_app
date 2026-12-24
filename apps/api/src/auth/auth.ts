@@ -1,11 +1,14 @@
 import { betterAuth } from 'better-auth';
-import { APIError } from 'better-auth/api';
+import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { organization } from 'better-auth/plugins';
 import { createAccessControl } from 'better-auth/plugins/access';
+import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 
-import { slugSchema, timezoneSchema } from '../business/businessSchema.js';
+import { businessFieldsSchema, DEFAULT_TIMEZONE } from '../business/businessSchema.js';
+import { getMemberships } from '../business/context.js';
+import { generateSlug } from '../business/generateSlug.js';
 import { db } from '../db/client.js';
 import { subscriptions } from '../db/schema/access.js';
 import * as authSchema from '../db/schema/auth.js';
@@ -27,10 +30,10 @@ const roles = {
     professional: ac.newRole({}),
 };
 
-const businessFields = z.object({ slug: slugSchema.optional(), timezone: timezoneSchema.optional() });
+const TRIAL_MS = 14 * 24 * 60 * 60 * 1000;
 
 async function validateBusiness({ organization }: { organization: Record<string, unknown> }) {
-    const { error } = businessFields.safeParse(organization);
+    const { error } = businessFieldsSchema.safeParse(organization);
     if (error) throw new APIError('BAD_REQUEST', { code: 'INVALID_BUSINESS', message: z.prettifyError(error) });
 }
 
@@ -69,6 +72,7 @@ export const auth = betterAuth({
     },
     emailVerification: {
         sendOnSignIn: true,
+        autoSignInAfterVerification: true,
         sendVerificationEmail: ({ user, url }) =>
             sendEmail({
                 to: user.email,
@@ -89,9 +93,25 @@ export const auth = betterAuth({
             },
         }),
     },
+    hooks: {
+        // Al crear un negocio no se le pide el subdominio, pero la base lo necesita.
+        before: createAuthMiddleware(async ({ path, body }) => {
+            if (path !== '/organization/create' || typeof body?.name !== 'string') return;
+            return {
+                context: {
+                    body: {
+                        slug: body.slug ?? (await generateSlug(body.name)),
+                        timezone: body.timezone ?? DEFAULT_TIMEZONE,
+                    },
+                },
+            };
+        }),
+    },
     plugins: [
         organization({
             allowUserToCreateOrganization: () => env.OPEN_SIGNUP,
+            // Un negocio propio por cuenta, para que no se encadenen pruebas gratis.
+            organizationLimit: async ({ id }) => (await getMemberships(id)).some((b) => b.role === 'owner'),
             // Borrar un negocio arrastra todos sus datos: no se ofrece por la API.
             disableOrganizationDeletion: true,
             requireEmailVerificationOnInvitation: true,
@@ -100,11 +120,17 @@ export const auth = betterAuth({
             organizationHooks: {
                 beforeCreateOrganization: validateBusiness,
                 beforeUpdateOrganization: validateBusiness,
-                // Nace en solo lectura hasta que se defina la prueba gratis.
                 afterCreateOrganization: async ({ organization: { id } }) => {
-                    await withBusiness(id, (tx) =>
-                        tx.insert(subscriptions).values({ businessId: id, planKey: 'esencial', fullAccessUntil: new Date() }),
-                    );
+                    const fullAccessUntil = new Date(Date.now() + TRIAL_MS);
+                    try {
+                        await withBusiness(id, (tx) =>
+                            tx.insert(subscriptions).values({ businessId: id, planKey: 'esencial', fullAccessUntil }),
+                        );
+                    } catch (error) {
+                        // Sin suscripción quedaría inservible, y por el límite no podría crear otro.
+                        await db.delete(authSchema.businesses).where(eq(authSchema.businesses.id, id));
+                        throw error;
+                    }
                 },
             },
             sendInvitationEmail: ({ id, email, organization, inviter }) =>
@@ -117,11 +143,13 @@ export const auth = betterAuth({
                 organization: {
                     modelName: 'businesses',
                     additionalFields: {
-                        industry: { type: 'string', required: false },
+                        industries: { type: 'string[]', required: true, defaultValue: [] },
+                        primaryColor: { type: 'string', required: false },
+                        secondaryColor: { type: 'string', required: false },
                         timezone: {
                             type: 'string',
                             required: true,
-                            defaultValue: 'America/Argentina/Buenos_Aires',
+                            defaultValue: DEFAULT_TIMEZONE,
                         },
                     },
                 },
