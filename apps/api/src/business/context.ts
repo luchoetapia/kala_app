@@ -17,6 +17,7 @@ export async function getMemberships(userId: string) {
             id: businesses.id,
             name: businesses.name,
             slug: businesses.slug,
+            logo: businesses.logo,
             primaryColor: businesses.primaryColor,
             secondaryColor: businesses.secondaryColor,
             role: memberships.role,
