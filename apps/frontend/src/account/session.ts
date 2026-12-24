@@ -4,6 +4,7 @@ import { ApiError, apiService } from '../common/services/apiService.ts'
 export type Business = {
   id: string
   name: string
+  logo: string | null
   primaryColor: string | null
   secondaryColor: string | null
   role: 'owner' | 'professional'

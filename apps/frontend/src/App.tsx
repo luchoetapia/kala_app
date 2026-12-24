@@ -15,7 +15,10 @@ import { FaqPage } from './landing/FaqPage.tsx'
 import { HomePage } from './landing/HomePage.tsx'
 import { LandingLayout } from './landing/LandingLayout.tsx'
 import { TermsPage } from './landing/TermsPage.tsx'
-import { PanelPage } from './panel/PanelPage.tsx'
+import { PanelHomePage } from './panel/PanelHomePage.tsx'
+import { PanelLayout } from './panel/PanelLayout.tsx'
+import { SectionPage } from './panel/SectionPage.tsx'
+import { SECTIONS } from './panel/sections.ts'
 
 const router = createBrowserRouter([
   {
@@ -39,7 +42,17 @@ const router = createBrowserRouter([
       { path: '/aceptar-terminos', loader: termsLoader, element: <AcceptTermsPage /> },
       { path: '/configurar-negocio', loader: setupLoader, element: <BusinessPage /> },
       { path: '/planes', loader: businessLoader, element: <PlansPage /> },
-      { path: '/panel', loader: businessLoader, element: <PanelPage /> },
+      {
+        id: 'panel',
+        path: '/panel',
+        loader: businessLoader,
+        element: <PanelLayout />,
+        children: [
+          { index: true, element: <PanelHomePage /> },
+          ...SECTIONS.slice(1).map((section) => ({ path: section.path, element: <SectionPage section={section} /> })),
+          { path: '*', element: <Navigate to="/panel" replace /> },
+        ],
+      },
     ],
   },
   { path: '*', element: <Navigate to="/" replace /> },

@@ -2,7 +2,7 @@ import { Avatar } from '../../common/components/Avatar.tsx'
 import { Button } from '../../common/components/Button.tsx'
 import { Card } from '../../common/components/Card.tsx'
 import { Heading } from '../../common/components/Heading.tsx'
-import { businessColors, textOn } from '../../common/helpers/color.ts'
+import { businessColors, menuColors } from '../../common/helpers/color.ts'
 
 const slots = [
   { text: '10:00, confirmado', look: 'border-brand-edge bg-brand text-on-brand' },
@@ -26,8 +26,6 @@ type Props = { name: string; primary: string; secondary: string }
 
 /** Muestra cómo queda el panel con los colores elegidos; el secundario es el fondo del menú. */
 export function PanelPreview({ name, primary, secondary }: Props) {
-  const menuColors = { backgroundColor: secondary, color: textOn(secondary) }
-
   return (
     <div style={businessColors(primary)} className="mx-auto flex max-w-[560px] flex-col gap-7 lg:sticky lg:top-10">
       <Heading as="h2" size="md">
@@ -38,13 +36,13 @@ export function PanelPreview({ name, primary, secondary }: Props) {
         <Card surface="outline" padding="none">
           {/* inert: es una muestra, no se usa. */}
           <div inert className="grid grid-cols-[136px_minmax(0,1fr)]">
-            <div style={menuColors} className="flex flex-col gap-3.5 px-3 py-4.5 text-sm">
+            <div style={menuColors(secondary)} className="flex flex-col gap-3.5 px-3 py-4.5 text-sm">
               <div className="flex items-center gap-2 leading-tight font-semibold">
                 <Avatar name={name} size="sm" />
                 <span className="min-w-0 wrap-anywhere">{name}</span>
               </div>
               <ul className="flex flex-col gap-0.5">
-                {['Agenda', 'Clientes', 'Trabajos', 'Caja'].map((item, i) => (
+                {['Turnos', 'Trabajos', 'Insumos', 'Clientes'].map((item, i) => (
                   <li
                     key={item}
                     className={`rounded-[9px] px-2.5 py-2 ${i ? '' : 'bg-brand font-semibold text-on-brand'}`}
@@ -68,7 +66,7 @@ export function PanelPreview({ name, primary, secondary }: Props) {
         <h3 className="font-semibold">En el celular</h3>
         <Card surface="outline" padding="none" className="w-full max-w-[280px]">
           <div inert>
-            <div style={menuColors} className="flex items-center justify-between gap-3 px-4 py-3.5 font-semibold">
+            <div style={menuColors(secondary)} className="flex items-center justify-between gap-3 px-4 py-3.5 font-semibold">
               <Avatar name={name} size="sm" />
               Menú
             </div>

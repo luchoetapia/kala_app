@@ -1,0 +1,13 @@
+import type { IconName } from '../common/components/Icon.tsx'
+
+export type Section = { path: string; label: string; icon: IconName }
+
+/** El menú del panel, en orden. La primera es la pantalla de inicio. */
+export const SECTIONS: Section[] = [
+  { path: '/panel', label: 'Inicio', icon: 'home' },
+  { path: '/panel/turnos', label: 'Turnos', icon: 'calendar' },
+  { path: '/panel/trabajos', label: 'Trabajos realizados', icon: 'work' },
+  { path: '/panel/insumos', label: 'Stock de insumos', icon: 'box' },
+  { path: '/panel/clientes', label: 'Clientes', icon: 'clients' },
+  { path: '/panel/profesionales', label: 'Profesionales', icon: 'badge' },
+]

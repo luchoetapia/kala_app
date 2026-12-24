@@ -6,6 +6,9 @@ export type Hsv = { h: number; s: number; v: number }
 const WHITE = '#FFFFFF'
 const INK = '#111111'
 
+/** Los de un negocio que no eligió los suyos. */
+export const CALA_COLORS = { primary: INK, secondary: '#F4F4F4' }
+
 const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
 
 export function hsvToHex({ h, s, v }: Hsv): string {
@@ -38,8 +41,13 @@ function contrastWithWhite(hex: string) {
   return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05)
 }
 
+export const isDark = (hex: string) => contrastWithWhite(hex) >= 4.5
+
 /** Blanco o tinta, el que se lee mejor sobre ese fondo. */
-export const textOn = (hex: string) => (contrastWithWhite(hex) >= 4.5 ? WHITE : INK)
+export const textOn = (hex: string) => (isDark(hex) ? WHITE : INK)
+
+/** El menú del panel va con el color secundario. */
+export const menuColors = (secondary: string) => ({ backgroundColor: secondary, color: textOn(secondary) })
 
 /** Las variables que esperan las clases `surface-*` para usar el color de un negocio. */
 export const businessColors = (hex: string) =>

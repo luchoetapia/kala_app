@@ -6,6 +6,7 @@ import { Checkbox } from '../common/components/Checkbox.tsx'
 import { ColorPicker } from '../common/components/ColorPicker.tsx'
 import { Heading } from '../common/components/Heading.tsx'
 import { Input } from '../common/components/Input.tsx'
+import { CALA_COLORS } from '../common/helpers/color.ts'
 import { useSubmit } from '../common/helpers/useSubmit.ts'
 import { apiService } from '../common/services/apiService.ts'
 import { AccountPage } from './components/AccountPage.tsx'
@@ -24,8 +25,6 @@ const colorFields = [
   { key: 'primary', label: 'Color primario', use: 'Botones y lo que está elegido.' },
   { key: 'secondary', label: 'Color secundario', use: 'Fondo del menú.' },
 ] as const
-
-const CALA_COLORS = { primary: '#111111', secondary: '#F4F4F4' }
 
 export function BusinessPage() {
   const navigate = useNavigate()
