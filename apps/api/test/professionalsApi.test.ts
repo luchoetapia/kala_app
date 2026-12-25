@@ -75,7 +75,7 @@ async function request(method: string, path = '', body?: object, ctx: Partial<Ct
     const app = express();
     app.use(express.json());
     app.use((_req, res, next) => {
-        res.locals.ctx = { userId: BEL, businessId: A, role: 'owner', access: access(), plan: null, ...ctx };
+        res.locals.ctx = { userId: BEL, businessId: A, role: 'owner', access: access(), plan: null, isDeactivated: false, ...ctx };
         next();
     });
     app.use('/professionals', professionalsRouter);

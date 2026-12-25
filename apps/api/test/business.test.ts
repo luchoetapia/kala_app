@@ -17,6 +17,7 @@ import { seedCatalog } from '../src/catalog/seed.js';
 import { pool } from '../src/db/client.js';
 import { businessAddons, catalogItems, catalogPrices, subscriptions } from '../src/db/schema/access.js';
 import { businesses, memberships, users } from '../src/db/schema/auth.js';
+import { professionals } from '../src/db/schema/professional.js';
 import { sendEmail } from '../src/email/sendEmail.js';
 import { handleErrors } from '../src/handleErrors.js';
 
@@ -122,6 +123,7 @@ describe('negocio activo', () => {
 
         const me = (await http(cookie, '/me')).body;
         expect(me.user.email).toBe('bel@example.com');
+        expect(me.businesses[0].timezone).toBe('America/Argentina/Buenos_Aires');
         expect(me.businesses.map((b: { slug: string }) => b.slug)).toEqual(['primero', 'segundo']);
         expect(me.active).toMatchObject({ businessId: first.id, role: 'owner', access: { readOnly: false, limits: { professionals: 2 } } });
 
@@ -148,6 +150,24 @@ describe('equipo', () => {
         await org(owner, 'remove-member', { organizationId: id, memberIdOrEmail: 'ana@example.com' });
         expect(await http(ana, '/probe')).toMatchObject({ status: 403, body: { code: 'no_business' } });
         expect((await http(ana, '/me')).body).toMatchObject({ businesses: [], active: null });
+    });
+
+    it('desactivada, una profesional sigue entrando pero en solo lectura; a la dueña no le aplica', async () => {
+        const owner = await login('bel');
+        const { id } = await newBusiness('estudio');
+        const ana = await join(owner, id, 'ana');
+        const people = await admin.select().from(users);
+        await admin.insert(professionals).values(
+            people.map((user) => ({ businessId: id, id: crypto.randomUUID(), userId: user.id, name: user.name, isActive: false })),
+        );
+        expect((await http(ana, '/probe')).status).toBe(200);
+        expect(await http(ana, '/probe', {})).toMatchObject({ status: 403, body: { code: 'professional_inactive' } });
+        expect((await http(ana, '/me')).body.active).toMatchObject({ isDeactivated: true, access: { readOnly: true } });
+        expect((await http(owner, '/probe', {})).status).toBe(200);
+        expect((await http(owner, '/me')).body.active).toMatchObject({ isDeactivated: false, access: { readOnly: false } });
+
+        await admin.update(professionals).set({ isActive: true });
+        expect((await http(ana, '/probe', {})).status).toBe(200);
     });
 
     it('una profesional no gestiona el negocio ni el equipo', async () => {
