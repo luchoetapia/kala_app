@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'react-router'
 import { Icon } from '../../common/components/Icon.tsx'
-import { SECTIONS } from '../sections.ts'
+import { visibleSections } from '../sections.ts'
+import { usePanel } from '../usePanel.ts'
 import { BusinessBrand } from './BusinessBrand.tsx'
 import { UserMenu } from './UserMenu.tsx'
 
@@ -15,7 +16,8 @@ type Props = {
 /** Los márgenes dejan cada ícono centrado al comprimir, así nada se mueve de lugar. */
 export function SidebarContent({ collapsed = false, onToggle, onNavigate }: Props) {
   const { pathname } = useLocation()
-  const current = SECTIONS.findIndex(({ path }) => path === pathname)
+  const sections = visibleSections(usePanel().business.role)
+  const current = sections.findIndex(({ path }) => path === pathname)
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
@@ -33,7 +35,7 @@ export function SidebarContent({ collapsed = false, onToggle, onNavigate }: Prop
               className="absolute inset-x-0 top-0 h-11 rounded-xl border border-brand-edge bg-brand transition-[translate] duration-300 ease-out motion-reduce:transition-none"
             />
           )}
-          {SECTIONS.map(({ path, label, icon }, i) => (
+          {sections.map(({ path, label, icon }, i) => (
             <li key={path} className="relative">
               <Link
                 to={path}

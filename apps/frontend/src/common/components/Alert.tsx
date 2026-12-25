@@ -12,20 +12,22 @@ const levels: Record<AlertLevel, { color: string; label: string; icon: ReactNode
 type Props = {
   level: AlertLevel
   children: ReactNode
+  /** Con fondo de aviso, para que se destaque dentro de una pantalla. */
+  tinted?: boolean
   /** Sin `onClose` no se puede cerrar: sirve para dejarla fija en una pantalla. */
   onClose?: () => void
   /** Solo para ubicarla: ancho y márgenes. */
   className?: string
 }
 
-export function Alert({ level, children, onClose, className = '' }: Props) {
+export function Alert({ level, children, tinted, onClose, className = '' }: Props) {
   const { color, label, icon } = levels[level]
   const urgent = level === 'warning' || level === 'error'
 
   return (
     <div
       role={urgent ? 'alert' : undefined}
-      className={`surface-white flex items-start gap-3 rounded-xl border border-line py-3 pl-4 ${onClose ? 'pr-2' : 'pr-4'} ${className}`}
+      className={`flex items-start gap-3 rounded-xl border py-3 pl-4 ${onClose ? 'pr-2' : 'pr-4'} ${tinted ? 'border-notice-soft bg-notice-soft' : 'surface-white border-line'} ${className}`}
     >
       <svg
         viewBox="0 0 20 20"

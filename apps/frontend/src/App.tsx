@@ -19,6 +19,7 @@ import { LandingLayout } from './landing/LandingLayout.tsx'
 import { TermsPage } from './landing/TermsPage.tsx'
 import { PanelHomePage } from './panel/PanelHomePage.tsx'
 import { PanelLayout } from './panel/PanelLayout.tsx'
+import { ProfessionalsPage } from './panel/professionals/ProfessionalsPage.tsx'
 import { SectionPage } from './panel/SectionPage.tsx'
 import { SECTIONS } from './panel/sections.ts'
 import { ServicesPage } from './panel/services/ServicesPage.tsx'
@@ -27,7 +28,10 @@ import { ServicesPage } from './panel/services/ServicesPage.tsx'
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
 /** Las secciones que ya tienen su pantalla. */
-const sectionPages: Record<string, ReactNode> = { '/panel/servicios': <ServicesPage /> }
+const sectionPages: Record<string, ReactNode> = {
+  '/panel/servicios': <ServicesPage />,
+  '/panel/profesionales': <ProfessionalsPage />,
+}
 
 const router = createBrowserRouter([
   {

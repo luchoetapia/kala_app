@@ -6,6 +6,8 @@ const base =
 
 const variants = {
   primary: 'border border-brand-edge bg-brand text-on-brand not-disabled:hover:bg-brand-hover not-disabled:hover:text-on-brand-hover',
+  /** Una opción elegida: no cambia al pasar el mouse, para que se note que ya está marcada. */
+  selected: 'border border-brand-edge bg-brand text-on-brand',
   outline: 'border border-current not-disabled:hover:bg-hover not-disabled:hover:text-on-hover',
   subtle: 'border border-divider not-disabled:hover:bg-hover not-disabled:hover:text-on-hover',
   ghost: 'not-disabled:hover:bg-hover not-disabled:hover:text-on-hover',

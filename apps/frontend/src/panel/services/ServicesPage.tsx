@@ -7,6 +7,8 @@ import { Input } from '../../common/components/Input.tsx'
 import { Pagination } from '../../common/components/Pagination.tsx'
 import { Select } from '../../common/components/Select.tsx'
 import { useDebounced } from '../../common/helpers/useDebounced.ts'
+import { EmptyState } from '../components/EmptyState.tsx'
+import { LoadState } from '../components/LoadState.tsx'
 import { usePanel } from '../usePanel.ts'
 import { ServiceCard } from './ServiceCard.tsx'
 import { ServiceDetail } from './ServiceDetail.tsx'
@@ -62,32 +64,19 @@ export function ServicesPage() {
         )}
       </div>
 
-      {!data &&
-        (isError ? (
-          <div className="flex flex-col items-start gap-4">
-            <p className="text-lg">No pudimos cargar tus servicios.</p>
-            <Button variant="outline" onClick={() => refetch()}>
-              Reintentar
-            </Button>
-          </div>
-        ) : (
-          <p className="text-lg text-muted">Cargando…</p>
-        ))}
+      {!data && <LoadState failed={isError} message="No pudimos cargar tus servicios." onRetry={refetch} />}
 
       {isEmpty && (
-        <div className="flex max-w-[520px] flex-col items-start gap-5 py-4">
-          <div className="flex flex-col gap-2">
-            <Heading as="h2" size="sm">
-              Todavía no {isOwner ? 'cargaste' : 'hay'} servicios
-            </Heading>
-            {isOwner && (
-              <p className="text-lg text-muted">
-                Cargá el primero con su duración y su precio. Después lo vas a elegir al agendar un turno.
-              </p>
-            )}
-          </div>
+        <EmptyState
+          title={`Todavía no ${isOwner ? 'cargaste' : 'hay'} servicios`}
+          text={
+            isOwner
+              ? 'Cargá el primero con su duración y su precio. Después lo vas a elegir al agendar un turno.'
+              : undefined
+          }
+        >
           {isOwner && <Button onClick={() => setOpen({ view: 'form' })}>Cargar el primer servicio</Button>}
-        </div>
+        </EmptyState>
       )}
 
       {data && !isEmpty && (

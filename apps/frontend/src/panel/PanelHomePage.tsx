@@ -4,7 +4,8 @@ import { usePanel } from './usePanel.ts'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-function planStatus({ plan, access }: NonNullable<Me['active']>) {
+function planStatus({ plan, access, isDeactivated }: NonNullable<Me['active']>) {
+  if (isDeactivated) return 'Tu ficha está inactiva: podés ver tus datos, pero no cargar nada nuevo.'
   if (access.readOnly) {
     return `${plan?.isTrial ? 'Tu prueba terminó' : 'Tu plan venció'}: podés ver tus datos, pero no cargar nuevos.`
   }

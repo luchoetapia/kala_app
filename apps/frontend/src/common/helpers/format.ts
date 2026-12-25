@@ -20,6 +20,9 @@ export function parseMoney(text: string): number {
   return /^\d+\.\d{1,2}$/.test(amount) ? Number(amount) : NaN
 }
 
+/** 12,5: como se escribe un número con decimales. */
+export const formatDecimal = (value: number) => `${value}`.replace('.', ',')
+
 /** 45 min, 2 h o 1 h 30 min. */
 export function formatDuration(minutes: number): string {
   const hours = Math.floor(minutes / 60)
@@ -30,6 +33,8 @@ export function formatDuration(minutes: number): string {
 const DATE_STYLES = {
   /** mar 5 */
   short: { weekday: 'short', day: 'numeric' },
+  /** martes 5 */
+  day: { weekday: 'long', day: 'numeric' },
   /** martes 5 de enero */
   long: { weekday: 'long', day: 'numeric', month: 'long' },
   /** 05/01/2027 */
@@ -52,3 +57,20 @@ export function formatTime(date: Date, timeZone: string): string {
     hourCycle: 'h23',
   }).format(date)
 }
+
+/** El instante de una fecha (2027-01-05) y hora (09:30) del negocio. Sin fecha u hora válidas, una fecha inválida. */
+export function toInstant(date: string, time: string, timeZone: string): Date {
+  const wanted = Date.parse(`${date}T${time}Z`)
+  if (Number.isNaN(wanted)) return new Date(NaN)
+  const localClock = (at: Date) => {
+    const [day, month, year] = formatDate(at, timeZone).split('/')
+    return Date.parse(`${year}-${month}-${day}T${formatTime(at, timeZone)}Z`)
+  }
+  let instant = wanted
+  // La segunda vuelta corrige si en el medio cambia la hora de verano.
+  for (let i = 0; i < 2; i++) instant += wanted - localClock(new Date(instant))
+  return new Date(instant)
+}
+
+/** lunes, martes y sábado */
+export const formatList = (items: string[]) => new Intl.ListFormat('es', { type: 'conjunction' }).format(items)

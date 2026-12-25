@@ -8,6 +8,7 @@ export type Business = {
   logo: string | null
   primaryColor: string | null
   secondaryColor: string | null
+  timezone: string
   role: 'owner' | 'professional'
 }
 
@@ -19,6 +20,8 @@ export type Me = {
   active: {
     businessId: string
     plan: { key: string; fullAccessUntil: string | null; isTrial: boolean } | null
+    /** Es profesional y la desactivaron: puede ver, no cargar. */
+    isDeactivated: boolean
     access: { features: Feature[]; readOnly: boolean }
   } | null
 }

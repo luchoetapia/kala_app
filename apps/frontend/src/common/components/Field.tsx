@@ -7,6 +7,8 @@ export type FieldProps = {
   help?: string
   /** Reemplaza a la ayuda y marca el campo. */
   error?: string
+  /** Bajo y sin etiqueta ni error a la vista, para varios en una fila que ya los muestra. Los lectores de pantalla los leen igual. */
+  compact?: boolean
   /** Solo para ubicarlo: ancho y márgenes. */
   className?: string
 }
@@ -19,6 +21,7 @@ export function Field({
   optional,
   help,
   error,
+  compact,
   className = '',
   children,
 }: FieldProps & { children: (control: ControlProps) => ReactNode }) {
@@ -26,8 +29,8 @@ export function Field({
   const hint = error ?? help
 
   return (
-    <div className={`flex flex-col gap-2 ${className}`}>
-      <label htmlFor={id} className="font-semibold">
+    <div className={`flex flex-col ${compact ? '' : 'gap-2'} ${className}`}>
+      <label htmlFor={id} className={compact ? 'sr-only' : 'font-semibold'}>
         {label}
         {optional && <span className="font-normal text-gray"> (opcional)</span>}
       </label>
@@ -36,11 +39,11 @@ export function Field({
           id,
           'aria-invalid': error ? true : undefined,
           'aria-describedby': hint && `${id}-hint`,
-          className: `w-full rounded-xl border bg-white px-4 text-[17px] text-ink disabled:opacity-50 ${error ? 'border-danger' : 'border-gray'}`,
+          className: `w-full rounded-xl border bg-white ${compact ? 'h-11 px-2.5' : 'px-4'} text-[17px] text-ink disabled:opacity-50 ${error ? 'border-danger' : 'border-gray'}`,
         })}
       </div>
       {hint && (
-        <p id={`${id}-hint`} className={`text-[15px] leading-snug ${error ? 'text-danger' : 'text-gray'}`}>
+        <p id={`${id}-hint`} className={`${compact ? 'sr-only' : 'text-[15px] leading-snug'} ${error ? 'text-danger' : 'text-gray'}`}>
           {hint}
         </p>
       )}

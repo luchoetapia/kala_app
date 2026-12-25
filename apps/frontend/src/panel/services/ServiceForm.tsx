@@ -1,11 +1,11 @@
 import { serviceSchema } from '@kala_app/shared'
-import { type FormEvent, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
+import { useState } from 'react'
 import { Button } from '../../common/components/Button.tsx'
 import { Checkbox } from '../../common/components/Checkbox.tsx'
 import { Input } from '../../common/components/Input.tsx'
 import { Modal, ModalBody, ModalFooter } from '../../common/components/Modal.tsx'
 import { formatDuration, formatMoney, parseMoney } from '../../common/helpers/format.ts'
+import { useFieldErrors } from '../../common/helpers/useFieldErrors.ts'
 import { useSubmit } from '../../common/helpers/useSubmit.ts'
 import { usePanel } from '../usePanel.ts'
 import { type Service, useCategories, useSaveService } from './useServices.ts'
@@ -21,17 +21,9 @@ export function ServiceForm({ service, onClose }: { service?: Service; onClose: 
   const { access } = usePanel().active
   const { data: categories = [] } = useCategories()
   const { create, update } = useSaveService()
-  const formRef = useRef<HTMLFormElement>(null)
   const [minutes, setMinutes] = useState(service ? `${service.durationMinutes}` : '')
   const [toQuote, setToQuote] = useState(service?.price === null)
-  const [invalid, setInvalid] = useState<PropertyKey[]>([])
-
-  const error = (field: string) => (invalid.includes(field) ? MESSAGES[field] : undefined)
-
-  // Un error se borra al corregir su campo, sin esperar a guardar de nuevo.
-  function onChange({ target }: FormEvent<HTMLFormElement>) {
-    if (target instanceof HTMLInputElement) setInvalid(invalid.filter((field) => field !== target.name))
-  }
+  const { error, showErrors, formProps } = useFieldErrors(MESSAGES)
 
   const { sending, onSubmit } = useSubmit(async (fields) => {
     const result = serviceSchema.safeParse({
@@ -46,11 +38,7 @@ export function ServiceForm({ service, onClose }: { service?: Service; onClose: 
         ? 'isBookableOnline' in fields
         : (service?.isBookableOnline ?? false),
     })
-    if (!result.success) {
-      flushSync(() => setInvalid(result.error.issues.map(({ path }) => path[0])))
-      formRef.current?.querySelector<HTMLElement>('[aria-invalid]')?.focus()
-      return
-    }
+    if (!result.success) return showErrors(result.error.issues)
 
     if (service) await update(service.id, result.data, 'Guardamos los cambios.')
     else await create(result.data)
@@ -59,7 +47,7 @@ export function ServiceForm({ service, onClose }: { service?: Service; onClose: 
 
   return (
     <Modal title={service ? 'Editar servicio' : 'Nuevo servicio'} onClose={onClose}>
-      <form ref={formRef} onSubmit={onSubmit} onChange={onChange} noValidate className="flex min-h-0 flex-1 flex-col">
+      <form {...formProps} onSubmit={onSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
         <ModalBody>
           <Input label="Nombre" name="name" defaultValue={service?.name} maxLength={80} error={error('name')} />
           <Input

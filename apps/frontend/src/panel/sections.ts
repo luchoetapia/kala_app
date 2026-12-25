@@ -1,6 +1,7 @@
+import type { Business } from '../account/session.ts'
 import type { IconName } from '../common/components/Icon.tsx'
 
-export type Section = { path: string; label: string; icon: IconName }
+export type Section = { path: string; label: string; icon: IconName; ownerOnly?: boolean }
 
 /** El menú del panel, en orden. La primera es la pantalla de inicio. */
 export const SECTIONS: Section[] = [
@@ -10,5 +11,9 @@ export const SECTIONS: Section[] = [
   { path: '/panel/servicios', label: 'Servicios', icon: 'tag' },
   { path: '/panel/insumos', label: 'Stock de insumos', icon: 'box' },
   { path: '/panel/clientes', label: 'Clientes', icon: 'clients' },
-  { path: '/panel/profesionales', label: 'Profesionales', icon: 'badge' },
+  { path: '/panel/profesionales', label: 'Profesionales', icon: 'badge', ownerOnly: true },
 ]
+
+// La API también lo controla: acá solo se ocultan.
+export const visibleSections = (role: Business['role']) =>
+  SECTIONS.filter(({ ownerOnly }) => !ownerOnly || role === 'owner')

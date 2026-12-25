@@ -29,6 +29,10 @@ const NOTICES: Record<string, Notice> = {
   unauthenticated: { level: 'warning', message: 'Tu sesión venció. Volvé a ingresar.' },
   no_business: { level: 'warning', message: 'Todavía no formás parte de ningún negocio.' },
   read_only: { level: 'warning', message: 'Tu plan venció: podés ver tus datos, pero no modificarlos.' },
+  professional_inactive: {
+    level: 'warning',
+    message: 'Tu ficha está inactiva: podés ver tus datos, pero no cargar nada nuevo.',
+  },
   owner_only: { level: 'warning', message: 'Solo la dueña del negocio puede hacer este cambio.' },
   not_found: { level: 'error', message: 'No encontramos lo que buscás. Puede que ya no exista.' },
   limit_reached: { level: 'warning', message: 'Llegaste al límite de tu plan.' },

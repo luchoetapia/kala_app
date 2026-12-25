@@ -2,6 +2,7 @@ import { Button } from '../../common/components/Button.tsx'
 import { Modal, ModalBody, ModalFooter } from '../../common/components/Modal.tsx'
 import { formatDuration } from '../../common/helpers/format.ts'
 import { useSubmit } from '../../common/helpers/useSubmit.ts'
+import { FactList } from '../components/FactList.tsx'
 import { usePanel } from '../usePanel.ts'
 import { priceLabel } from './priceLabel.ts'
 import { type Service, useSaveService, useService } from './useServices.ts'
@@ -34,14 +35,7 @@ export function ServiceDetail({ service: listed, onClose, onEdit }: Props) {
     <Modal title={name} brand subtitle={category ?? 'Sin categoría'} onClose={onClose}>
       <ModalBody>
         <p className="text-[17px] whitespace-pre-line wrap-anywhere text-muted">{description ?? 'Sin descripción.'}</p>
-        <dl>
-          {facts.map(([label, value]) => (
-            <div key={label} className="flex items-baseline justify-between gap-5 border-t border-divider py-3.5">
-              <dt className="text-muted">{label}</dt>
-              <dd className="text-right text-lg font-semibold tabular-nums">{value}</dd>
-            </div>
-          ))}
-        </dl>
+        <FactList facts={facts} />
       </ModalBody>
       {onEdit && (
         <ModalFooter>

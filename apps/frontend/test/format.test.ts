@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { formatDate, formatDuration, formatMoney, formatTime, parseMoney } from '../src/common/helpers/format.ts'
+import { formatDate, formatDuration, formatMoney, formatTime, parseMoney, toInstant } from '../src/common/helpers/format.ts'
 
 const BUENOS_AIRES = 'America/Argentina/Buenos_Aires'
 
@@ -41,4 +41,11 @@ test('usa la zona horaria del negocio', () => {
 
 test('la medianoche es 00, no 24', () => {
   assert.equal(formatTime(new Date('2027-01-05T03:00:00Z'), BUENOS_AIRES), '00:00')
+})
+
+test('toInstant toma la hora del negocio, también cuando cambia la hora de verano', () => {
+  assert.equal(toInstant('2027-01-05', '00:00', BUENOS_AIRES).toISOString(), '2027-01-05T03:00:00.000Z')
+  assert.equal(toInstant('2027-03-28', '00:30', 'Europe/Madrid').toISOString(), '2027-03-27T23:30:00.000Z')
+  assert.equal(toInstant('2027-03-28', '12:00', 'Europe/Madrid').toISOString(), '2027-03-28T10:00:00.000Z')
+  for (const [date, time] of [['', '10:00'], ['2027-01-05', '']]) assert.ok(Number.isNaN(toInstant(date, time, BUENOS_AIRES).getTime()))
 })
