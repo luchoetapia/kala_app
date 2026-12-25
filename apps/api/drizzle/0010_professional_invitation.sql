@@ -1,0 +1,2 @@
+ALTER TABLE "professionals" ADD COLUMN "invitation_id" text;--> statement-breakpoint
+ALTER TABLE "professionals" ADD CONSTRAINT "professionals_invitation_id_invitations_id_fk" FOREIGN KEY ("invitation_id") REFERENCES "public"."invitations"("id") ON DELETE set null ON UPDATE no action;

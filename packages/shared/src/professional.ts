@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { pageSchema } from './pagination.js';
+
 // Sin valores por defecto: al editar, un campo ausente no tiene que pisar lo guardado.
 export const professionalSchema = z.object({
     name: z.string().trim().min(1).max(80),
@@ -46,3 +48,41 @@ export const timeOffSchema = z
     })
     .refine((timeOff) => timeOff.endAt > timeOff.startAt, 'La ausencia tiene que terminar después de empezar');
 export type TimeOffValues = z.infer<typeof timeOffSchema>;
+
+/** Con qué usuario entra a la app: el de quien lo carga, o el del email indicado. */
+export const professionalAccessSchema = z.discriminatedUnion('type', [
+    z.object({ type: z.literal('me') }),
+    z.object({ type: z.literal('email'), email: z.string().trim().toLowerCase().max(120).pipe(z.email()) }),
+]);
+export type ProfessionalAccess = z.infer<typeof professionalAccessSchema>;
+
+/** Lo que se guarda desde el formulario, todo junto. Nace activo. */
+export const createProfessionalSchema = professionalSchema.omit({ isActive: true }).extend({
+    schedule: scheduleSchema,
+    access: professionalAccessSchema.optional(),
+});
+export type CreateProfessional = z.input<typeof createProfessionalSchema>;
+
+/** Un campo ausente no cambia; `schedule` reemplaza la semana entera. */
+export const updateProfessionalSchema = professionalSchema.extend({
+    schedule: scheduleSchema,
+    access: professionalAccessSchema,
+}).partial();
+export type UpdateProfessional = z.input<typeof updateProfessionalSchema>;
+
+/** El guion es de la Z a la A. */
+export const PROFESSIONAL_SORTS = ['name', '-name'] as const;
+
+export const professionalsQuerySchema = pageSchema.extend({
+    /** Busca en el nombre y el teléfono. */
+    search: z.string().trim().max(100).default(''),
+    status: z.enum(['all', 'active', 'inactive']).default('all'),
+    /** Días separados por coma, como 1,3. Trae a quienes atienden todos esos días. */
+    weekdays: z
+        .string()
+        .default('')
+        .transform((days) => (days ? days.split(',').map(Number) : []))
+        .pipe(z.array(z.int().min(1).max(7)).max(7)),
+    sort: z.enum(PROFESSIONAL_SORTS).default('name'),
+});
+export type ProfessionalsQuery = z.output<typeof professionalsQuerySchema>;

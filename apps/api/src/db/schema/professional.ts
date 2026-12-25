@@ -15,7 +15,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { createdAt, instant, kalaApp, localTime, ownBusiness } from '../columns.js';
-import { businesses, users } from './auth.js';
+import { businesses, invitations, users } from './auth.js';
 
 export const professionals = pgTable(
     'professionals',
@@ -26,6 +26,8 @@ export const professionals = pgTable(
         id: uuid('id').notNull(),
         // null es que atiende pero no entra a la app.
         userId: text('user_id').references(() => users.id, { onDelete: 'set null' }),
+        // La que se le mandó; al aceptarla se completa userId.
+        invitationId: text('invitation_id').references(() => invitations.id, { onDelete: 'set null' }),
         name: text('name').notNull(),
         phone: text('phone'),
         // Ruta en el storage, no la URL.

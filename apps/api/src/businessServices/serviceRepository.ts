@@ -1,15 +1,12 @@
 import type { Paginated, ServiceSort, ServicesQuery } from '@kala_app/shared';
-import { asc, desc, eq, isNotNull, or, type SQL, sql, type SQLWrapper } from 'drizzle-orm';
+import { asc, desc, eq, isNotNull, or, type SQL, sql } from 'drizzle-orm';
 
+import { plain } from '../db/plain.js';
 import { services } from '../db/schema/services.js';
 import type { Tx } from '../db/withBusiness.js';
 import { Service } from './Service.js';
 
 // Reciben la transacción de withBusiness: RLS filtra por negocio.
-
-/** Sin mayúsculas ni tildes, para buscar y ordenar. */
-const plain = (text: SQLWrapper | string) =>
-    sql`translate(lower(${text}), 'áéíóúüñÁÉÍÓÚÜÑ', 'aeiouunaeiouun')`;
 
 // Los servicios a presupuestar no tienen precio: van al final en los dos sentidos.
 const ORDER: Record<ServiceSort, SQL[]> = {

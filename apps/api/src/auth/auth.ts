@@ -14,7 +14,9 @@ import { subscriptions } from '../db/schema/access.js';
 import * as authSchema from '../db/schema/auth.js';
 import { withBusiness } from '../db/withBusiness.js';
 import { sendEmail } from '../email/sendEmail.js';
+import { sendInvitationEmail } from '../email/sendInvitationEmail.js';
 import { env } from '../env.js';
+import { linkInvitedUser } from '../professionals/professionalRepository.js';
 import { acceptTerms } from '../terms/termsService.js';
 
 const ac = createAccessControl({
@@ -136,6 +138,9 @@ export const auth = betterAuth({
             organizationHooks: {
                 beforeCreateOrganization: validateBusiness,
                 beforeUpdateOrganization: validateBusiness,
+                // Antes y no después: si falla, la invitación sigue pendiente y se puede volver a aceptar.
+                beforeAcceptInvitation: ({ invitation, user }) =>
+                    withBusiness(invitation.organizationId, (tx) => linkInvitedUser(tx, invitation.id, user.id)),
                 afterCreateOrganization: async ({ organization: { id } }) => {
                     const fullAccessUntil = new Date(Date.now() + TRIAL_MS);
                     try {
@@ -150,11 +155,7 @@ export const auth = betterAuth({
                 },
             },
             sendInvitationEmail: ({ id, email, organization, inviter }) =>
-                sendEmail({
-                    to: email,
-                    subject: `${inviter.user.name} te invitó a ${organization.name} en Kala`,
-                    text: `Para sumarte al equipo, entrá con este email a:\n${env.WEB_APP_ORIGIN}/invitacion/${id}`,
-                }),
+                sendInvitationEmail({ id, email, businessName: organization.name, inviterName: inviter.user.name }),
             schema: {
                 organization: {
                     modelName: 'businesses',

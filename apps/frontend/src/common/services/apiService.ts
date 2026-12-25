@@ -43,6 +43,9 @@ const NOTICES: Record<string, Notice> = {
   },
   YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_ORGANIZATIONS: { level: 'warning', message: 'Ya tenés un negocio creado.' },
   terms_outdated: { level: 'warning', message: 'Los términos cambiaron. Recargá la página para ver los nuevos.' },
+  already_has_user: { level: 'warning', message: 'Este profesional ya tiene un usuario.' },
+  user_taken: { level: 'warning', message: 'Ese usuario ya es de otro profesional.' },
+  already_invited: { level: 'warning', message: 'Ese email ya tiene una invitación pendiente para otro profesional.' },
   feature_not_available: { level: 'info', message: 'Tu plan no incluye esta herramienta.' },
 }
 

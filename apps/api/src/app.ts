@@ -8,6 +8,7 @@ import { requireBusiness } from './business/requireBusiness.js';
 import { env } from './env.js';
 import { handleErrors } from './handleErrors.js';
 import { getMe } from './routes/me.js';
+import { professionalsRouter } from './routes/professionals.js';
 import { servicesRouter } from './routes/services.js';
 import { postTerms } from './routes/terms.js';
 
@@ -27,6 +28,7 @@ export function createApp() {
     });
     app.get('/me', getMe);
     app.post('/me/terms', postTerms);
+    app.use('/professionals', requireBusiness, professionalsRouter);
     app.use('/services', requireBusiness, servicesRouter);
 
     app.use(handleErrors);
