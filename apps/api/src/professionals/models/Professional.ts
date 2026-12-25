@@ -6,7 +6,6 @@ import { professionalSchema, type ProfessionalValues } from '@kala_app/shared';
 export class Professional implements ProfessionalValues {
     readonly name: string;
     readonly phone: string | null;
-    readonly color: string;
     readonly commissionPct: number | null;
     readonly isActive: boolean;
 
@@ -14,20 +13,26 @@ export class Professional implements ProfessionalValues {
     constructor(
         readonly id: string,
         readonly userId: string | null,
+        /** Va aparte de los valores: la ruta la define la API al subir la foto, nunca quien edita. */
+        readonly photoPath: string | null,
         values: ProfessionalValues,
     ) {
         this.name = values.name;
         this.phone = values.phone;
-        this.color = values.color;
         this.commissionPct = values.commissionPct;
         this.isActive = values.isActive;
     }
 
     static create(values: ProfessionalValues, userId: string | null = null) {
-        return new Professional(randomUUID(), userId, professionalSchema.parse(values));
+        return new Professional(randomUUID(), userId, null, professionalSchema.parse(values));
     }
 
     edit(changes: Partial<ProfessionalValues>) {
-        return new Professional(this.id, this.userId, professionalSchema.parse({ ...this, ...changes }));
+        return new Professional(this.id, this.userId, this.photoPath, professionalSchema.parse({ ...this, ...changes }));
+    }
+
+    /** null la quita. */
+    withPhoto(photoPath: string | null) {
+        return new Professional(this.id, this.userId, photoPath, this);
     }
 }
