@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 import { Link } from 'react-router'
 
 const base =
@@ -31,7 +31,7 @@ type Props = {
   /** Solo para ubicarlo: ancho y márgenes. */
   className?: string
 } & (
-  | ({ to?: undefined } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className' | 'children'>)
+  | ({ to?: undefined } & Omit<ComponentProps<'button'>, 'className' | 'children'>)
   | { to: string }
 )
 

@@ -13,9 +13,13 @@ type Props = {
   size?: keyof typeof sizes
   /** `brand` lleva la inicial de la última palabra: Estudio Malva, M. `person`, las dos primeras sobre el color secundario. */
   variant?: keyof typeof variants
+  /** La foto; sin ella van las iniciales. */
+  src?: string | null
 }
 
-export function Avatar({ name, size = 'md', variant = 'brand' }: Props) {
+export function Avatar({ name, size = 'md', variant = 'brand', src }: Props) {
+  if (src) return <img src={src} alt="" className={`flex-none rounded-full border border-line object-cover ${sizes[size]}`} />
+
   const words = name.trim().split(/\s+/)
   const initials = (variant === 'person' ? words.slice(0, 2) : words.slice(-1)).map((word) => word.charAt(0)).join('')
 

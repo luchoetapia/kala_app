@@ -29,7 +29,8 @@ export function Modal({ title, brand, subtitle, start, size = 'md', onClose, chi
     const dialog = dialogRef.current!
     openerRef.current ??= document.activeElement
     if (!dialog.open) dialog.showModal()
-    dialog.querySelector<HTMLElement>('form input')?.focus()
+    // El de un archivo está oculto y no recibe el foco.
+    dialog.querySelector<HTMLElement>('form input:not([type=file])')?.focus()
 
     // Al sacarla de la página el navegador no devuelve el foco.
     return () => {

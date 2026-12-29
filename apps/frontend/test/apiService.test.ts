@@ -7,13 +7,13 @@ import { alertService } from '../src/common/services/alertService.ts'
 import { ApiError, apiService } from '../src/common/services/apiService.ts'
 
 let url = ''
-let received = { method: '', body: '' }
+let received = { method: '', type: '', body: '' }
 
 const server = createServer((req, res) => {
   let body = ''
   req.on('data', (chunk) => (body += chunk))
   req.on('end', () => {
-    received = { method: req.method ?? '', body }
+    received = { method: req.method ?? '', type: req.headers['content-type'] ?? '', body }
     const [, status, content = ''] = decodeURIComponent(req.url ?? '').split('/')
     if (status === 'slow') return
     res.writeHead(Number(status)).end(content)
@@ -42,11 +42,16 @@ test('devuelve los datos sin avisar', async () => {
 test('manda el cuerpo en JSON, acepta respuestas vacías y avisa el éxito', async () => {
   mock.timers.enable({ apis: ['setTimeout'] })
   assert.equal(await apiService.post(`${url}/204`, { name: 'Ana' }, { successMessage: 'Cliente guardado' }), undefined)
-  assert.deepEqual(received, { method: 'POST', body: '{"name":"Ana"}' })
+  assert.deepEqual(received, { method: 'POST', type: 'application/json', body: '{"name":"Ana"}' })
   assert.deepEqual(levels(), ['success'])
   mock.timers.tick(5_000)
   assert.deepEqual(levels(), [])
   mock.timers.reset()
+})
+
+test('un archivo va tal cual, con su tipo', async () => {
+  await apiService.put(`${url}/204`, new Blob(['foto'], { type: 'image/jpeg' }))
+  assert.deepEqual(received, { method: 'PUT', type: 'image/jpeg', body: 'foto' })
 })
 
 test('cada error de la API avisa con su nivel', async () => {

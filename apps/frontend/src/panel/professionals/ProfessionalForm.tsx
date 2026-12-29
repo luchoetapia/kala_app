@@ -1,12 +1,16 @@
 import { createProfessionalSchema, type ProfessionalAccess, updateProfessionalSchema } from '@kala_app/shared'
 import { useState } from 'react'
+import { Avatar } from '../../common/components/Avatar.tsx'
 import { Button } from '../../common/components/Button.tsx'
 import { Checkbox } from '../../common/components/Checkbox.tsx'
+import { type ImageChange, ImageField } from '../../common/components/ImageField.tsx'
 import { Input } from '../../common/components/Input.tsx'
 import { Modal, ModalBody, ModalFooter } from '../../common/components/Modal.tsx'
 import { formatDecimal } from '../../common/helpers/format.ts'
 import { useFieldErrors } from '../../common/helpers/useFieldErrors.ts'
 import { useSubmit } from '../../common/helpers/useSubmit.ts'
+import { alertService } from '../../common/services/alertService.ts'
+import { ApiError } from '../../common/services/apiService.ts'
 import { LoadState } from '../components/LoadState.tsx'
 import { usePanel } from '../usePanel.ts'
 import { ScheduleFields } from './ScheduleFields.tsx'
@@ -51,9 +55,10 @@ function EditFields({ id, ...props }: FieldsProps & { id: string }) {
 function Fields({ professional, canBeMe, asMe = false, onClose, onLimit }: FieldsProps & { professional?: ProfessionalProfile }) {
   const { user, active, business } = usePanel()
   const withCommissions = active.access.features.includes('commissions')
-  const { create, update } = useSaveProfessional()
+  const { create, update, setPhoto } = useSaveProfessional()
   const { error, showErrors, formProps } = useFieldErrors(MESSAGES)
   const [name, setName] = useState(professional?.name ?? (asMe ? user.name : ''))
+  const [photo, setPhotoChange] = useState<ImageChange>()
   const [isMe, setIsMe] = useState(asMe)
   const [withUser, setWithUser] = useState(false)
   const [slots, setSlots] = useState(professional?.schedule ?? [])
@@ -88,15 +93,27 @@ function Fields({ professional, canBeMe, asMe = false, onClose, onLimit }: Field
       return showErrors(result.error.issues)
     }
 
+    let id = professional?.id
     try {
-      if (professional) await update(professional.id, result.data, 'Guardamos los cambios.')
-      else await create(result.data as Parameters<typeof create>[0], successMessage(result.data.name!))
+      if (id) await update(id, result.data, 'Guardamos los cambios.')
+      else id = (await create(result.data as Parameters<typeof create>[0], successMessage(result.data.name!))).id
     } catch (error) {
       if (isLimitError(error)) onLimit(error.details.max)
       throw error
     }
+    if (photo !== undefined) await savePhoto(id, photo)
     onClose()
   })
+
+  /** Los datos ya están: con un error se cierra igual, para que no lo creen dos veces. */
+  async function savePhoto(id: string, change: Blob | null) {
+    try {
+      await setPhoto(id, change)
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error
+      alertService.warning('Guardamos los datos, pero no la foto. Editá el profesional para cambiarla.')
+    }
+  }
 
   function successMessage(saved: string) {
     if (isMe) return `Ya sos profesional de ${business.name}.`
@@ -119,6 +136,15 @@ function Fields({ professional, canBeMe, asMe = false, onClose, onLimit }: Field
             Soy yo
           </Checkbox>
         )}
+        <ImageField
+          label="Foto"
+          optional
+          current={professional?.photoUrl ?? null}
+          change={photo}
+          onChange={setPhotoChange}
+          resize={{ max: 512, type: 'image/jpeg' }}
+          preview={(src) => <Avatar name={name} variant="person" src={src} />}
+        />
         <Input
           label="Nombre"
           name="name"

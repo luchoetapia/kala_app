@@ -12,7 +12,7 @@ type Props = { professional: ListedProfessional; onOpen: () => void; onEdit: () 
 
 export function ProfessionalCard({ professional, onOpen, onEdit }: Props) {
   const { timezone } = usePanel().business
-  const { name, phone, isActive, user, weekdays, upcomingTimeOff } = professional
+  const { name, photoUrl, phone, isActive, user, weekdays, upcomingTimeOff } = professional
   const notice = isActive && upcomingTimeOff && timeOffNotice(upcomingTimeOff, timezone)
 
   return (
@@ -20,7 +20,7 @@ export function ProfessionalCard({ professional, onOpen, onEdit }: Props) {
       name={name}
       start={
         <div className="relative flex-none">
-          <Avatar name={name} variant="person" />
+          <Avatar name={name} variant="person" src={photoUrl} />
           {notice && <WarningBadge className="-top-4 -right-4">{notice}</WarningBadge>}
         </div>
       }

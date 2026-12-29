@@ -5,6 +5,7 @@ import { plain } from '../db/plain.js';
 import { invitations, memberships, users } from '../db/schema/auth.js';
 import { professionals, professionalSchedules, timeOff } from '../db/schema/professional.js';
 import type { Tx } from '../db/withBusiness.js';
+import { publicUrl } from '../storage/storage.js';
 import { Professional } from './models/Professional.js';
 import { ProfessionalSchedule } from './models/ProfessionalSchedule.js';
 import { TimeOff } from './models/TimeOff.js';
@@ -22,6 +23,7 @@ function selectProfiles(tx: Tx, now: Date) {
             phone: professionals.phone,
             commissionPct: professionals.commissionPct,
             isActive: professionals.isActive,
+            photoPath: professionals.photoPath,
             userId: users.id,
             userEmail: users.email,
             invitedEmail: invitations.email,
@@ -45,8 +47,9 @@ function selectProfiles(tx: Tx, now: Date) {
 
 type ProfileRow = Awaited<ReturnType<typeof selectProfiles>>[number];
 
-const toProfile = ({ userId, userEmail, invitedEmail, ...values }: ProfileRow, currentUserId: string) => ({
+const toProfile = ({ userId, userEmail, invitedEmail, photoPath, ...values }: ProfileRow, currentUserId: string) => ({
     ...values,
+    photoUrl: publicUrl(photoPath),
     user: userEmail
         ? { status: 'active' as const, email: userEmail, isMe: userId === currentUserId }
         : invitedEmail

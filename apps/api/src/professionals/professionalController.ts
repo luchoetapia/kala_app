@@ -7,6 +7,7 @@ import {
     getProfessionals,
     getTeamSummary,
     removeTimeOff,
+    setPhoto,
     updateProfessional,
 } from './professionalService.js';
 
@@ -30,6 +31,18 @@ export const postProfessional: RequestHandler = async (req, res) => {
 
 export const patchProfessional: RequestHandler<{ id: string }> = async (req, res) => {
     const professional = await updateProfessional(res.locals.ctx, req.params.id, req.body);
+    if (!professional) return void res.status(404).json({ code: 'not_found' });
+    res.json(professional);
+};
+
+export const putPhoto: RequestHandler<{ id: string }> = async (req, res) => {
+    const professional = await setPhoto(res.locals.ctx, req.params.id, req.body);
+    if (!professional) return void res.status(404).json({ code: 'not_found' });
+    res.json(professional);
+};
+
+export const deletePhoto: RequestHandler<{ id: string }> = async (req, res) => {
+    const professional = await setPhoto(res.locals.ctx, req.params.id, null);
     if (!professional) return void res.status(404).json({ code: 'not_found' });
     res.json(professional);
 };

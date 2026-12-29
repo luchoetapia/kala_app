@@ -33,7 +33,7 @@ type Props = {
 export function ProfessionalDetail({ professional: listed, onClose, onEdit, onAddTimeOff, onLimit }: Props) {
   const { data: profile, isError, refetch } = useProfessional(listed.id)
   const { update } = useSaveProfessional()
-  const { id, name, isActive, user } = profile ?? listed
+  const { id, name, photoUrl, isActive, user } = profile ?? listed
   const keepsAccess = user?.status === 'active' && !user.isMe
 
   const { sending, onSubmit } = useSubmit(async () => {
@@ -51,7 +51,7 @@ export function ProfessionalDetail({ professional: listed, onClose, onEdit, onAd
       title={name}
       brand
       subtitle={isActive ? 'Activo' : 'Inactivo'}
-      start={<Avatar name={name} variant="person" />}
+      start={<Avatar name={name} variant="person" src={photoUrl} />}
       size="lg"
       onClose={onClose}
     >

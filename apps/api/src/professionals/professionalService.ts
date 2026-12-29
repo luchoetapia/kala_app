@@ -14,6 +14,7 @@ import type { Ctx } from '../business/context.js';
 import { ConflictError } from '../ConflictError.js';
 import { type Tx, withBusiness } from '../db/withBusiness.js';
 import { sendInvitationEmail } from '../email/sendInvitationEmail.js';
+import { replaceImage } from '../storage/replaceImage.js';
 import {
     cancelInvitations,
     createInvitation,
@@ -107,6 +108,21 @@ export async function updateProfessional(ctx: Ctx, id: string, input: UpdateProf
     });
     if (result?.invitation) await notify(result.invitation);
     return result?.profile ?? null;
+}
+
+/** `body` es el archivo; null quita la foto. Devuelve null si el negocio no tiene esa profesional. */
+export async function setPhoto(ctx: Ctx, id: string, body: unknown) {
+    assertOwner(ctx);
+    assertWritable(ctx);
+    const professionalId = z.uuid().parse(id);
+    return replaceImage(`${ctx.businessId}/professionals`, body, (path) =>
+        withBusiness(ctx.businessId, async (tx) => {
+            const current = await findForUpdate(tx, professionalId);
+            if (!current) return null;
+            await saveProfessional(tx, ctx.businessId, current.withPhoto(path));
+            return { previous: current.photoPath, result: (await findProfile(tx, professionalId, viewer(ctx)))! };
+        }),
+    );
 }
 
 /** null si el negocio no tiene esa profesional. */

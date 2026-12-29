@@ -85,8 +85,8 @@ async function send(method: string, path: string, body: unknown, { timeoutMs = T
     response = await fetch(`${BASE_URL}${path}`, {
       method,
       credentials: 'include',
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      headers: body === undefined ? undefined : { 'Content-Type': body instanceof Blob ? body.type : 'application/json' },
+      body: body instanceof Blob ? body : JSON.stringify(body),
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     })
     text = await response.text()

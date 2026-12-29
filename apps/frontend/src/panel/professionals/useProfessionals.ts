@@ -14,6 +14,7 @@ export type TimeOff = { id: string; startAt: string; endAt: string; reason: stri
 
 type Professional = ProfessionalValues & {
   id: string
+  photoUrl: string | null
   user: { status: 'active' | 'invited'; email: string; isMe: boolean } | null
 }
 export type ListedProfessional = Professional & {
@@ -69,16 +70,22 @@ export function useSaveProfessional() {
   const queryClient = useQueryClient()
   const queryKey = useProfessionalsKey()
 
-  async function save(request: Promise<unknown>) {
-    await request
+  async function save<T>(request: Promise<T>) {
+    const saved = await request
     await queryClient.invalidateQueries({ queryKey })
+    return saved
   }
 
   return {
     create: (values: CreateProfessional, successMessage: string) =>
-      save(apiService.post('/professionals', values, { successMessage, silent })),
+      save(apiService.post<ProfessionalProfile>('/professionals', values, { successMessage, silent })),
     update: (id: string, changes: UpdateProfessional, successMessage: string) =>
       save(apiService.patch(`/professionals/${id}`, changes, { successMessage, silent })),
+    /** null la quita. Va después de guardar los datos: si falla, lo avisa el formulario. */
+    setPhoto: (id: string, photo: Blob | null) => {
+      const path = `/professionals/${id}/photo`
+      return save(photo ? apiService.put(path, photo, { silent: true }) : apiService.delete(path, { silent: true }))
+    },
     addTimeOff: (id: string, values: { startAt: Date; endAt: Date; reason: string | null }) =>
       save(apiService.post(`/professionals/${id}/time-off`, values, { successMessage: 'Guardamos la ausencia.' })),
     removeTimeOff: (id: string, timeOffId: string) =>

@@ -14,8 +14,14 @@ import { businesses, invitations, memberships, users } from '../src/db/schema/au
 import { sendEmail } from '../src/email/sendEmail.js';
 import { handleErrors } from '../src/handleErrors.js';
 import { professionalsRouter } from '../src/routes/professionals.js';
+import { removeImage, uploadImage } from '../src/storage/storage.js';
 
 vi.mock('../src/email/sendEmail.js', () => ({ sendEmail: vi.fn() }));
+vi.mock('../src/storage/storage.js', () => ({
+    uploadImage: vi.fn(async (folder: string) => `${folder}/${crypto.randomUUID()}.png`),
+    removeImage: vi.fn(),
+    publicUrl: (path: string | null) => path && `https://img/${path}`,
+}));
 
 const adminPool = new Pool({ connectionString: inject('testAdminUrl') });
 const admin = drizzle(adminPool);
@@ -43,6 +49,8 @@ async function clean() {
 }
 beforeEach(async () => {
     vi.mocked(sendEmail).mockReset();
+    vi.mocked(uploadImage).mockClear();
+    vi.mocked(removeImage).mockClear();
     await clean();
     await admin.insert(users).values({ id: BEL, name: 'Bel', email: 'bel@example.com', emailVerified: true });
     await admin.insert(businesses).values([A, B].map((id) => ({ id, name: id, slug: id, createdAt: new Date() })));
@@ -61,8 +69,13 @@ async function send(app: express.Express, method: string, path: string, body?: o
     try {
         const res = await fetch(`http://localhost:${(server.address() as AddressInfo).port}${path}`, {
             method,
-            headers: { origin: 'http://localhost:5173', cookie, connection: 'close', ...(body && { 'content-type': 'application/json' }) },
-            body: body && JSON.stringify(body),
+            headers: {
+                origin: 'http://localhost:5173',
+                cookie,
+                connection: 'close',
+                ...(body && { 'content-type': body instanceof Uint8Array ? 'image/png' : 'application/json' }),
+            },
+            body: body instanceof Uint8Array ? new Uint8Array(body) : body && JSON.stringify(body),
         });
         const text = await res.text();
         return { status: res.status, body: text ? JSON.parse(text) : null, cookies: res.headers.getSetCookie() };
@@ -94,7 +107,7 @@ const NOT_FOUND = { status: 404, body: { code: 'not_found' } };
 describe('alta, ficha y edición', () => {
     it('guarda todo junto y no lo muestra a otro negocio', async () => {
         const created = await create({ name: ' Ana ' });
-        expect(created).toEqual({ ...ana, id: created.id, isActive: true, user: null, timeOff: [] });
+        expect(created).toEqual({ ...ana, id: created.id, isActive: true, photoUrl: null, user: null, timeOff: [] });
         expect(await request('GET', `/${created.id}`)).toEqual({ status: 200, body: created });
 
         const other = { businessId: B };
@@ -129,6 +142,68 @@ describe('alta, ficha y edición', () => {
         expect((await request('PATCH', `/${id}`, { name: 'Ana Paz', commissionPct: 40 }, basic)).status).toBe(200);
         expect(await request('PATCH', `/${id}`, { commissionPct: 50 }, basic)).toEqual(denied);
         expect((await request('PATCH', `/${id}`, { commissionPct: null }, basic)).status).toBe(200);
+    });
+});
+
+describe('foto', () => {
+    const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const uploaded = async (call: number) => (await vi.mocked(uploadImage).mock.results[call]!.value) as string;
+
+    it('se sube, se cambia y se quita', async () => {
+        const { id } = await create();
+        const first = await request('PUT', `/${id}/photo`, PNG);
+        expect(first).toMatchObject({ status: 200, body: { id, name: 'Ana', photoUrl: `https://img/${await uploaded(0)}` } });
+        expect(first.body).not.toHaveProperty('photoPath');
+        expect(vi.mocked(uploadImage).mock.calls[0]).toEqual([`${A}/professionals`, { bytes: PNG, type: 'image/png', extension: 'png' }]);
+        expect((await request('GET', `/${id}`)).body).toEqual(first.body);
+        expect((await request('GET')).body.items[0].photoUrl).toBe(first.body.photoUrl);
+
+        expect((await request('PUT', `/${id}/photo`, PNG)).body.photoUrl).toBe(`https://img/${await uploaded(1)}`);
+        expect(vi.mocked(removeImage)).toHaveBeenLastCalledWith(await uploaded(0));
+
+        expect(await request('DELETE', `/${id}/photo`)).toMatchObject({ status: 200, body: { photoUrl: null } });
+        expect(vi.mocked(removeImage)).toHaveBeenLastCalledWith(await uploaded(1));
+    });
+
+    it('editar los datos la conserva', async () => {
+        const { id } = await create();
+        const { photoUrl } = (await request('PUT', `/${id}/photo`, PNG)).body;
+        expect((await request('PATCH', `/${id}`, { name: 'Ana Paz' })).body).toMatchObject({ name: 'Ana Paz', photoUrl });
+    });
+
+    it('la de otro negocio no se toca, y lo subido no queda suelto', async () => {
+        const { id } = await create();
+        const { photoUrl } = (await request('PUT', `/${id}/photo`, PNG)).body;
+        vi.mocked(removeImage).mockClear();
+
+        const other = { businessId: B };
+        expect(await request('PUT', `/${id}/photo`, PNG, other)).toEqual(NOT_FOUND);
+        expect(await request('DELETE', `/${id}/photo`, undefined, other)).toEqual(NOT_FOUND);
+        expect(vi.mocked(removeImage).mock.calls.flat().filter(Boolean)).toEqual([await uploaded(1)]);
+        expect((await request('GET', `/${id}`)).body.photoUrl).toBe(photoUrl);
+    });
+
+    it('si falla la base, borra lo subido y conserva la anterior', async () => {
+        const { id } = await create();
+        const { photoUrl } = (await request('PUT', `/${id}/photo`, PNG)).body;
+        vi.mocked(removeImage).mockClear();
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+        // Postgres no acepta ese carácter en un texto.
+        vi.mocked(uploadImage).mockResolvedValueOnce('ruta\0rota');
+
+        expect((await request('PUT', `/${id}/photo`, PNG)).status).toBe(500);
+        log.mockRestore();
+        expect(vi.mocked(removeImage).mock.calls).toEqual([['ruta\0rota']]);
+        expect((await request('GET', `/${id}`)).body.photoUrl).toBe(photoUrl);
+    });
+
+    it('rechaza lo que no es una imagen, sin subir nada', async () => {
+        const { id } = await create();
+        for (const body of [Buffer.from('<svg/>'), {}, undefined]) {
+            expect(await request('PUT', `/${id}/photo`, body)).toMatchObject({ status: 400, body: { code: 'bad_request' } });
+        }
+        expect((await request('PUT', `/${id}/photo`, Buffer.concat([PNG, Buffer.alloc(2 * 1024 * 1024)]))).status).toBe(413);
+        expect(vi.mocked(uploadImage)).not.toHaveBeenCalled();
     });
 });
 
@@ -274,6 +349,8 @@ describe('permisos y validación', () => {
         ['PATCH', `/${id}`, { name: 'X' }],
         ['POST', `/${id}/time-off`, { startAt: fromNow(1), endAt: fromNow(2), reason: null }],
         ['DELETE', `/${id}/time-off/${id}`],
+        ['PUT', `/${id}/photo`, {}],
+        ['DELETE', `/${id}/photo`],
     ] as const;
 
     it.each([...reads, ...writes])('una profesional no puede: %s %s', async (method, path, body?: object) => {
