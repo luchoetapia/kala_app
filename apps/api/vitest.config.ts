@@ -31,6 +31,10 @@ export default defineConfig({
             FACEBOOK_CLIENT_ID: 'facebook-id',
             FACEBOOK_CLIENT_SECRET: 'facebook-secret',
             CLIENT_IP_HEADER: '',
+            // Falsas a propósito: con las del .env, las pruebas escribirían en el bucket real.
+            SUPABASE_URL: 'https://storage.test',
+            SUPABASE_SECRET_KEY: 'clave-de-prueba',
+            SUPABASE_BUCKET: 'bucket-de-prueba',
         },
     },
 });

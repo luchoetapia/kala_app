@@ -66,6 +66,7 @@ Se corren con `pnpm --filter @kala_app/api cli <comando>`:
 Todavía no se probó en un servidor. Lo que hay que tener en cuenta:
 
 - **Supabase:** desactivar la Data API. `DATABASE_URL` usa el rol `kala_app` (por el pooler, `kala_app.<proyecto>`); la API no arranca con un rol que saltee RLS. `DATABASE_ADMIN_URL` es solo para migraciones y comandos: no va en el servidor de la API.
+- **Imágenes:** `SUPABASE_BUCKET` es `logos_perfiles_prod`. `SUPABASE_SECRET_KEY` va solo en el servidor de la API.
 - **Front:** compilarlo con `VITE_API_URL` apuntando a la API.
 - **Región:** la API y la base en la misma, porque cada pedido hace varias consultas.
 - **Emails:** con `NODE_ENV=production` la API no arranca hasta configurar un proveedor en `src/email/sendEmail.ts`.
