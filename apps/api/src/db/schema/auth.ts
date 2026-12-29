@@ -84,6 +84,7 @@ export const businesses = pgTable("businesses", {
   industries: text("industries").array().default([]).notNull(),
   primaryColor: text("primary_color"),
   secondaryColor: text("secondary_color"),
+  logoSmall: text("logo_small"),
   timezone: text("timezone")
     .default("America/Argentina/Buenos_Aires")
     .notNull(),

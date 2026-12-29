@@ -30,4 +30,6 @@ export const businessFieldsSchema = z.object({
     industries: z.array(z.enum(INDUSTRIES)).max(INDUSTRIES.length).optional(),
     primaryColor: hexColorSchema.nullish(),
     secondaryColor: hexColorSchema.nullish(),
+    // Se sube aparte. Con una ruta ajena, al cambiarlo se borraría el archivo de otro negocio.
+    logo: z.undefined().optional(),
 });

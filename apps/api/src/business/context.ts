@@ -6,6 +6,7 @@ import { businessAddons, catalogItems, subscriptions } from '../db/schema/access
 import { businesses, memberships } from '../db/schema/auth.js';
 import { professionals } from '../db/schema/professional.js';
 import { withBusiness } from '../db/withBusiness.js';
+import { publicUrl } from '../storage/storage.js';
 
 export type Role = 'owner' | 'professional';
 /** Solo para mostrar; lo que se puede usar lo decide `access`. */
@@ -27,6 +28,7 @@ export async function getMemberships(userId: string) {
             name: businesses.name,
             slug: businesses.slug,
             logo: businesses.logo,
+            logoSmall: businesses.logoSmall,
             primaryColor: businesses.primaryColor,
             secondaryColor: businesses.secondaryColor,
             timezone: businesses.timezone,
@@ -37,7 +39,12 @@ export async function getMemberships(userId: string) {
         .where(eq(memberships.userId, userId))
         .orderBy(asc(memberships.createdAt), asc(memberships.id));
     // Better Auth guarda varios roles separados por coma.
-    return rows.map((row) => ({ ...row, role: (row.role.split(',').includes('owner') ? 'owner' : 'professional') as Role }));
+    return rows.map((row) => ({
+        ...row,
+        logo: publicUrl(row.logo),
+        logoSmall: publicUrl(row.logoSmall),
+        role: (row.role.split(',').includes('owner') ? 'owner' : 'professional') as Role,
+    }));
 }
 
 /** Sin negocio elegido usa el primero; si ya no pertenece al elegido, no hay contexto. */

@@ -3,8 +3,10 @@ import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { type ResizeOptions, resizeImage } from '../helpers/resizeImage.ts'
 import { Button } from './Button.tsx'
 
+/** `url` es para mostrarla antes de subirla. */
+export type PickedImage = { blob: Blob; url: string }
 /** undefined deja la guardada; null la quita. */
-export type ImageChange = Blob | null | undefined
+export type ImageChange = PickedImage | null | undefined
 
 type Props = {
   label: string
@@ -24,22 +26,20 @@ export function ImageField({ label, optional, help, current, change, onChange, r
   const id = useId()
   const fileRef = useRef<HTMLInputElement>(null)
   const pickRef = useRef<HTMLButtonElement>(null)
-  const [picked, setPicked] = useState<string | null>(null)
   const [preparing, setPreparing] = useState(false)
   const [failed, setFailed] = useState(false)
-  const src = change === undefined ? current : change && picked
+  const src = change === undefined ? current : (change?.url ?? null)
 
   // Libera la vista previa al reemplazarla o al cerrar.
-  useEffect(() => () => URL.revokeObjectURL(picked ?? ''), [picked])
+  useEffect(() => () => URL.revokeObjectURL(change?.url ?? ''), [change])
 
   async function pick(file: File | undefined) {
     if (!file) return
     setPreparing(true)
     setFailed(false)
     try {
-      const image = await resizeImage(file, resize)
-      setPicked(URL.createObjectURL(image))
-      onChange(image)
+      const blob = await resizeImage(file, resize)
+      onChange({ blob, url: URL.createObjectURL(blob) })
     } catch {
       setFailed(true)
     } finally {

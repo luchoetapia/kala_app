@@ -1,20 +1,23 @@
 import iconOnDark from '../../assets/iconOnDark.svg'
 import iconOnLight from '../../assets/iconOnLight.svg'
+import { Avatar } from '../../common/components/Avatar.tsx'
 import { CALA_COLORS, isDark } from '../../common/helpers/color.ts'
 import { usePanel } from '../usePanel.ts'
 
-/** El logo del negocio o, mientras no tenga, el de Cala con su nombre. */
+/** El logo completo; comprimido, el chico o la inicial. Sin completo, el chico o el de Cala, con el nombre al lado. */
 export function BusinessBrand({ collapsed = false }: { collapsed?: boolean }) {
-  const { name, logo, secondaryColor } = usePanel().business
+  const { name, logo, logoSmall, secondaryColor } = usePanel().business
 
-  if (logo) return <img src={logo} alt={name} className="h-10 max-w-full min-w-0 object-contain object-left" />
+  // Achicado al ancho del menú comprimido, el completo no se lee.
+  if (logo && collapsed && !logoSmall) return <Avatar name={name} size="sm" />
+  if (logo && !collapsed) return <img src={logo} alt={name} className="h-10 max-w-full min-w-0 object-contain object-left" />
 
   return (
     <>
       <img
-        src={isDark(secondaryColor ?? CALA_COLORS.secondary) ? iconOnDark : iconOnLight}
-        alt="Cala"
-        className="size-10 flex-none"
+        src={logoSmall ?? (isDark(secondaryColor ?? CALA_COLORS.secondary) ? iconOnDark : iconOnLight)}
+        alt={logoSmall ? '' : 'Cala'}
+        className="size-10 flex-none object-contain"
       />
       <span
         title={name}

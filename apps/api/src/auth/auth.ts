@@ -163,6 +163,8 @@ export const auth = betterAuth({
                         industries: { type: 'string[]', required: true, defaultValue: [] },
                         primaryColor: { type: 'string', required: false },
                         secondaryColor: { type: 'string', required: false },
+                        // La define la API al subirlo, nunca quien edita el negocio.
+                        logoSmall: { type: 'string', required: false, input: false },
                         timezone: {
                             type: 'string',
                             required: true,

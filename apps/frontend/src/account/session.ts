@@ -5,7 +5,10 @@ import { ApiError, apiService } from '../common/services/apiService.ts'
 export type Business = {
   id: string
   name: string
+  /** Con el nombre. */
   logo: string | null
+  /** Solo el símbolo. */
+  logoSmall: string | null
   primaryColor: string | null
   secondaryColor: string | null
   timezone: string

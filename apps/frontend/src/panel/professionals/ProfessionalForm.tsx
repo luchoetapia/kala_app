@@ -101,7 +101,7 @@ function Fields({ professional, canBeMe, asMe = false, onClose, onLimit }: Field
       if (isLimitError(error)) onLimit(error.details.max)
       throw error
     }
-    if (photo !== undefined) await savePhoto(id, photo)
+    if (photo !== undefined) await savePhoto(id, photo && photo.blob)
     onClose()
   })
 

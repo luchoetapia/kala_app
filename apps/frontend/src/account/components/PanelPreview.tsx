@@ -22,10 +22,16 @@ function Slots({ count }: { count: number }) {
   )
 }
 
-type Props = { name: string; primary: string; secondary: string }
+type Props = { name: string; primary: string; secondary: string; logo?: string; logoSmall?: string }
+
+/** Como `BusinessBrand` en el panel; sin logos, la inicial. */
+function Brand({ name, logo, logoSmall }: Pick<Props, 'name' | 'logo' | 'logoSmall'>) {
+  if (logo) return <img src={logo} alt={name} className="h-9.5 max-w-full min-w-0 object-contain object-left" />
+  return logoSmall ? <img src={logoSmall} alt="" className="size-9.5 flex-none object-contain" /> : <Avatar name={name} size="sm" />
+}
 
 /** Muestra cómo queda el panel con los colores elegidos; el secundario es el fondo del menú. */
-export function PanelPreview({ name, primary, secondary }: Props) {
+export function PanelPreview({ name, primary, secondary, logo, logoSmall }: Props) {
   return (
     <div style={businessColors(primary)} className="mx-auto flex max-w-[560px] flex-col gap-7 lg:sticky lg:top-10">
       <Heading as="h2" size="md">
@@ -38,8 +44,8 @@ export function PanelPreview({ name, primary, secondary }: Props) {
           <div inert className="grid grid-cols-[136px_minmax(0,1fr)]">
             <div style={menuColors(secondary)} className="flex flex-col gap-3.5 px-3 py-4.5 text-sm">
               <div className="flex items-center gap-2 leading-tight font-semibold">
-                <Avatar name={name} size="sm" />
-                <span className="min-w-0 wrap-anywhere">{name}</span>
+                <Brand name={name} logo={logo} logoSmall={logoSmall} />
+                {!logo && <span className="min-w-0 wrap-anywhere">{name}</span>}
               </div>
               <ul className="flex flex-col gap-0.5">
                 {['Turnos', 'Trabajos', 'Insumos', 'Clientes'].map((item, i) => (
@@ -67,7 +73,7 @@ export function PanelPreview({ name, primary, secondary }: Props) {
         <Card surface="outline" padding="none" className="w-full max-w-[280px]">
           <div inert>
             <div style={menuColors(secondary)} className="flex items-center justify-between gap-3 px-4 py-3.5 font-semibold">
-              <Avatar name={name} size="sm" />
+              <Brand name={name} logo={logo} logoSmall={logoSmall} />
               Menú
             </div>
             <div className="flex flex-col gap-3 px-4 pt-4.5 pb-5">

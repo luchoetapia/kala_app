@@ -5,10 +5,12 @@ import { Button } from '../common/components/Button.tsx'
 import { Checkbox } from '../common/components/Checkbox.tsx'
 import { ColorPicker } from '../common/components/ColorPicker.tsx'
 import { Heading } from '../common/components/Heading.tsx'
+import { type ImageChange, ImageField } from '../common/components/ImageField.tsx'
 import { Input } from '../common/components/Input.tsx'
-import { CALA_COLORS } from '../common/helpers/color.ts'
+import { CALA_COLORS, menuColors } from '../common/helpers/color.ts'
 import { useSubmit } from '../common/helpers/useSubmit.ts'
-import { apiService } from '../common/services/apiService.ts'
+import { alertService } from '../common/services/alertService.ts'
+import { ApiError, apiService } from '../common/services/apiService.ts'
 import { AccountPage } from './components/AccountPage.tsx'
 import { PanelPreview } from './components/PanelPreview.tsx'
 
@@ -26,6 +28,24 @@ const colorFields = [
   { key: 'secondary', label: 'Color secundario', use: 'Fondo del menú.' },
 ] as const
 
+const logoFields = [
+  { kind: 'full', label: 'Logo completo', help: 'Con el nombre. Va arriba en el menú.', max: 800 },
+  { kind: 'small', label: 'Logo chico', help: 'Solo el símbolo, cuadrado. Se ve con el menú comprimido.', max: 256 },
+] as const
+type Logos = Partial<Record<(typeof logoFields)[number]['kind'], ImageChange>>
+
+/** El negocio ya está creado: con un error se sigue igual, porque crearlo de nuevo no se puede. */
+async function uploadLogos(logos: Logos) {
+  try {
+    for (const [kind, logo] of Object.entries(logos)) {
+      if (logo) await apiService.put(`/business/logos/${kind}`, logo.blob, { silent: true })
+    }
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error
+    alertService.warning('Creamos tu negocio, pero no pudimos subir el logo.')
+  }
+}
+
 export function BusinessPage() {
   const navigate = useNavigate()
   const industriesId = useId()
@@ -33,7 +53,8 @@ export function BusinessPage() {
   const [industries, setIndustries] = useState<Industry[]>([])
   const [useCala, setUseCala] = useState(false)
   const [ownColors, setOwnColors] = useState(CALA_COLORS)
-  const [editing, setEditing] = useState<keyof typeof ownColors | null>('primary')
+  const [editing, setEditing] = useState<keyof typeof ownColors | null>(null)
+  const [logos, setLogos] = useState<Logos>({})
   const colors = useCala ? CALA_COLORS : ownColors
 
   const { sending, onSubmit } = useSubmit(async () => {
@@ -43,6 +64,7 @@ export function BusinessPage() {
       primaryColor: useCala ? null : ownColors.primary,
       secondaryColor: useCala ? null : ownColors.secondary,
     })
+    await uploadLogos(logos)
     await navigate('/planes', { replace: true })
   })
 
@@ -57,7 +79,7 @@ export function BusinessPage() {
       width="lg"
       asideLabel="Vista previa"
       asideSurface="mist"
-      aside={<PanelPreview name={name.trim() || 'Tu negocio'} {...colors} />}
+      aside={<PanelPreview name={name.trim() || 'Tu negocio'} {...colors} logo={logos.full?.url} logoSmall={logos.small?.url} />}
     >
       <div className="flex flex-col gap-3">
         <Heading as="h1" size="page">
@@ -104,7 +126,7 @@ export function BusinessPage() {
             <Heading as="h2" size="md">
               Personalización
             </Heading>
-            <p className="text-[17px] text-muted">Tus colores, en todo tu panel.</p>
+            <p className="text-[17px] text-muted">Tus colores y tu logo, en todo tu panel.</p>
           </div>
           <Checkbox
             boxed
@@ -146,6 +168,32 @@ export function BusinessPage() {
               )}
             </>
           )}
+          <div className="flex flex-col gap-6">
+            <p className="text-muted">
+              Para los logos te recomendamos un PNG con fondo transparente, así se ven bien sobre el color del menú. También
+              podés usar JPG o WebP.
+            </p>
+            {logoFields.map(({ kind, label, help, max }) => (
+              <ImageField
+                key={kind}
+                label={label}
+                optional
+                help={help}
+                current={null}
+                change={logos[kind]}
+                onChange={(change) => setLogos((current) => ({ ...current, [kind]: change }))}
+                resize={{ max, type: 'image/webp' }}
+                preview={(src) =>
+                  src && (
+                    // Sobre el fondo del menú, para notar acá si no se distingue.
+                    <span style={menuColors(colors.secondary)} className="rounded-xl border border-gray p-2">
+                      <img src={src} alt="" className="h-10 max-w-32 object-contain" />
+                    </span>
+                  )
+                }
+              />
+            ))}
+          </div>
         </div>
 
         <Button type="submit" size="lg" disabled={sending}>

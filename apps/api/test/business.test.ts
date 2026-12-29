@@ -20,9 +20,15 @@ import { businesses, memberships, users } from '../src/db/schema/auth.js';
 import { professionals } from '../src/db/schema/professional.js';
 import { sendEmail } from '../src/email/sendEmail.js';
 import { handleErrors } from '../src/handleErrors.js';
+import { publicUrl, removeImage, uploadImage } from '../src/storage/storage.js';
 
 const flags = vi.hoisted(() => ({ openSignup: false }));
 vi.mock('../src/email/sendEmail.js', () => ({ sendEmail: vi.fn() }));
+vi.mock('../src/storage/storage.js', async (original) => ({
+    ...(await original<typeof import('../src/storage/storage.js')>()),
+    uploadImage: vi.fn(async (folder: string) => `${folder}/${crypto.randomUUID()}.png`),
+    removeImage: vi.fn(),
+}));
 vi.mock('../src/env.js', async (original) => {
     const { env } = await original<typeof import('../src/env.js')>();
     return { env: { ...env, get OPEN_SIGNUP() { return flags.openSignup; } } };
@@ -63,6 +69,8 @@ beforeEach(() => seedCatalog(admin));
 afterEach(async () => {
     flags.openSignup = false;
     vi.mocked(sendEmail).mockClear();
+    vi.mocked(uploadImage).mockClear();
+    vi.mocked(removeImage).mockClear();
     await admin.delete(businesses);
     await admin.delete(users);
     await admin.delete(catalogPrices);
@@ -137,6 +145,77 @@ describe('negocio activo', () => {
         const other = await login('ana');
         expect((await org(other, 'set-active', { organizationId: id })).status).toBe(403);
         expect((await http(other, '/me')).body.active).toBeNull();
+    });
+});
+
+describe('logos', () => {
+    const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    async function logo(cookie: string, method: 'PUT' | 'DELETE', kind: string, body: Uint8Array<ArrayBuffer> | undefined = method === 'PUT' ? PNG : undefined) {
+        const res = await fetch(`${base}/business/logos/${kind}`, {
+            method,
+            headers: { origin: PANEL, cookie, connection: 'close', ...(body && { 'content-type': 'image/png' }) },
+            body,
+        });
+        return { status: res.status, body: await res.json() };
+    }
+    const uploaded = async (call: number) => (await vi.mocked(uploadImage).mock.results[call]!.value) as string;
+
+    it('cada uno se sube, se cambia y se quita sin tocar el otro', async () => {
+        const cookie = await login('bel');
+        const { id } = await newBusiness('estudio');
+        expect((await http(cookie, '/me')).body.businesses[0]).toMatchObject({ logo: null, logoSmall: null });
+
+        expect(await logo(cookie, 'PUT', 'full')).toEqual({ status: 200, body: { logo: publicUrl(await uploaded(0)), logoSmall: null } });
+        expect(vi.mocked(uploadImage).mock.calls[0]![0]).toBe(`${id}/logos`);
+        await logo(cookie, 'PUT', 'small');
+        const changed = await logo(cookie, 'PUT', 'small');
+        expect(changed.body).toEqual({ logo: publicUrl(await uploaded(0)), logoSmall: publicUrl(await uploaded(2)) });
+        expect((await http(cookie, '/me')).body.businesses[0]).toMatchObject(changed.body);
+        expect(vi.mocked(removeImage).mock.calls.flat().filter(Boolean)).toEqual([await uploaded(1)]);
+
+        expect((await logo(cookie, 'DELETE', 'full')).body).toEqual({ logo: null, logoSmall: publicUrl(await uploaded(2)) });
+        expect(vi.mocked(removeImage)).toHaveBeenLastCalledWith(await uploaded(0));
+    });
+
+    it('solo cambia el del negocio activo', async () => {
+        const cookie = await login('bel');
+        await newBusiness('primero');
+        const second = await newBusiness('segundo');
+        await org(cookie, 'set-active', { organizationId: second.id });
+        await logo(cookie, 'PUT', 'full');
+        const rows = await admin.select({ slug: businesses.slug, logo: businesses.logo }).from(businesses).orderBy(businesses.slug);
+        expect(rows).toEqual([{ slug: 'primero', logo: null }, { slug: 'segundo', logo: await uploaded(0) }]);
+    });
+
+    it('solo la dueña, con el plan al día y con una imagen de verdad', async () => {
+        expect((await logo('', 'PUT', 'full')).status).toBe(401);
+        const owner = await login('bel');
+        const { id } = await newBusiness('estudio');
+        const ana = await join(owner, id, 'ana');
+        for (const method of ['PUT', 'DELETE'] as const) {
+            expect(await logo(ana, method, 'full')).toEqual({ status: 403, body: { code: 'owner_only' } });
+        }
+        expect(await logo(owner, 'PUT', 'otro')).toMatchObject({ status: 400, body: { code: 'bad_request' } });
+        expect(await logo(owner, 'PUT', 'full', new Uint8Array([1, 2, 3]))).toMatchObject({ status: 400, body: { code: 'bad_request' } });
+
+        await setPlan(admin, { slug: 'estudio', planKey: 'esencial', fullAccessUntil: ago(1) });
+        expect(await logo(owner, 'PUT', 'full')).toEqual({ status: 403, body: { code: 'read_only' } });
+        expect(vi.mocked(uploadImage)).not.toHaveBeenCalled();
+    });
+
+    it('la ruta no se puede escribir desde Better Auth: al cambiarla se borraría el archivo de otro', async () => {
+        flags.openSignup = true;
+        const cookie = await login('bel');
+        const path = 'otro-negocio/logos/x.png';
+        expect(await org(cookie, 'create', { name: 'Estudio', industries: [], logo: path })).toMatchObject({ status: 400, body: { code: 'INVALID_BUSINESS' } });
+        const { body: created } = await org(cookie, 'create', { name: 'Estudio', industries: [] });
+        expect(await org(cookie, 'update', { organizationId: created.id, data: { logo: path } })).toMatchObject({
+            status: 400,
+            body: { code: 'INVALID_BUSINESS' },
+        });
+        await org(cookie, 'update', { organizationId: created.id, data: { name: 'Estudio', logoSmall: path } });
+        const [saved] = await admin.select().from(businesses);
+        expect(saved).toMatchObject({ logo: null, logoSmall: null });
     });
 });
 
