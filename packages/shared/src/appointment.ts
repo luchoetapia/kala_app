@@ -83,6 +83,8 @@ export const updateAppointmentSchema = z.object({
     startAt: instantSchema.optional(),
     notes: clientSchema.shape.notes.optional(),
     items: itemsSchema.optional(),
+    /** Vuelve a confirmar uno cancelado o ausente, con los cambios. */
+    recover: z.boolean().default(false),
     confirm: z.boolean().default(false),
 });
 export type UpdateAppointment = z.input<typeof updateAppointmentSchema>;
@@ -103,6 +105,16 @@ export const appointmentsQuerySchema = z
     });
 export type AppointmentsQuery = z.output<typeof appointmentsQuerySchema>;
 
+/** Alguien con quien se puede agendar, con su semana y lo que no trabaja en el rango pedido. */
+export type TeamMember = {
+    id: string;
+    name: string;
+    photoUrl: string | null;
+    schedule: ScheduleSlot[];
+    /** Las propias y las que cierran todo el negocio. */
+    timeOff: { startAt: Date; endAt: Date; reason: string | null }[];
+};
+
 export type AgendaConflict = {
     type: 'overlap' | 'outside_schedule' | 'time_off';
     professionalId: string;
@@ -122,6 +134,9 @@ export type AppointmentView = {
     startAt: Date;
     endAt: Date;
     notes: string | null;
+    createdAt: Date;
+    /** Quién lo cargó; null si no fue alguien del equipo. */
+    createdByName: string | null;
     client: { id: string; name: string; phone: string | null } | null;
     items: {
         id: string;

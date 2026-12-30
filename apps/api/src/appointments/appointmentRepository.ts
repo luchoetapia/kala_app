@@ -1,10 +1,11 @@
-import type { AppointmentView } from '@kala_app/shared';
-import { and, asc, eq, exists, gt, inArray, lt, notInArray, type SQL, sql } from 'drizzle-orm';
+import type { AppointmentView, TeamMember } from '@kala_app/shared';
+import { and, asc, eq, exists, gt, inArray, isNull, lt, notInArray, or, type SQL, sql } from 'drizzle-orm';
 
 import { plain } from '../db/plain.js';
 import { appointmentItems, appointments } from '../db/schema/appointments.js';
+import { users } from '../db/schema/auth.js';
 import { clients } from '../db/schema/clients.js';
-import { professionals } from '../db/schema/professional.js';
+import { professionals, professionalSchedules, timeOff } from '../db/schema/professional.js';
 import { services } from '../db/schema/services.js';
 import type { Tx } from '../db/withBusiness.js';
 import { publicUrl } from '../storage/storage.js';
@@ -21,10 +22,13 @@ async function selectViews(tx: Tx, matches: SQL | undefined): Promise<Appointmen
             startAt: appointments.startAt,
             endAt: appointments.endAt,
             notes: appointments.notes,
+            createdAt: appointments.createdAt,
+            createdByName: users.name,
             client: { id: clients.id, name: clients.name, phone: clients.phone },
         })
         .from(appointments)
         .leftJoin(clients, and(eq(clients.businessId, appointments.businessId), eq(clients.id, appointments.clientId)))
+        .leftJoin(users, eq(users.id, appointments.createdBy))
         .where(matches)
         .orderBy(asc(appointments.startAt), asc(appointments.id));
 
@@ -125,13 +129,52 @@ export async function findOwnProfessionalId(tx: Tx, userId: string) {
 }
 
 /** Quienes atienden hoy; con `professionalId`, solo esa persona. */
-export async function listTeam(tx: Tx, professionalId?: string) {
-    const rows = await tx
+export async function listTeam(
+    tx: Tx,
+    { from, to, professionalId }: { from: Date; to: Date; professionalId?: string },
+): Promise<TeamMember[]> {
+    const team = await tx
         .select({ id: professionals.id, name: professionals.name, photoPath: professionals.photoPath })
         .from(professionals)
         .where(and(eq(professionals.isActive, true), professionalId ? eq(professionals.id, professionalId) : undefined))
         .orderBy(asc(plain(professionals.name)), asc(professionals.id));
-    return rows.map(({ photoPath, ...row }) => ({ ...row, photoUrl: publicUrl(photoPath) }));
+    const ids = team.map(({ id }) => id);
+
+    const schedules = await tx
+        .select({
+            professionalId: professionalSchedules.professionalId,
+            weekday: professionalSchedules.weekday,
+            startTime: professionalSchedules.startTime,
+            endTime: professionalSchedules.endTime,
+        })
+        .from(professionalSchedules)
+        .where(inArray(professionalSchedules.professionalId, ids))
+        .orderBy(asc(professionalSchedules.weekday), asc(professionalSchedules.startTime));
+    const absences = await tx
+        .select({
+            professionalId: timeOff.professionalId,
+            startAt: timeOff.startAt,
+            endAt: timeOff.endAt,
+            reason: timeOff.reason,
+        })
+        .from(timeOff)
+        .where(
+            and(
+                or(isNull(timeOff.professionalId), inArray(timeOff.professionalId, ids)),
+                lt(timeOff.startAt, to),
+                gt(timeOff.endAt, from),
+            ),
+        )
+        .orderBy(asc(timeOff.startAt), asc(timeOff.id));
+
+    return team.map(({ photoPath, ...member }) => ({
+        ...member,
+        photoUrl: publicUrl(photoPath),
+        schedule: schedules.filter((slot) => slot.professionalId === member.id).map(({ professionalId: _, ...slot }) => slot),
+        timeOff: absences
+            .filter((absence) => absence.professionalId === null || absence.professionalId === member.id)
+            .map(({ professionalId: _, ...absence }) => absence),
+    }));
 }
 
 /** Impide que lo borren hasta terminar. */

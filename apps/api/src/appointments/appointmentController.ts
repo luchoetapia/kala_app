@@ -15,8 +15,8 @@ export const listAppointmentsInRange: RequestHandler = async (req, res) => {
     res.json(await getAppointments(res.locals.ctx, req.query as z.input<typeof appointmentsQuerySchema>));
 };
 
-export const getAppointmentTeam: RequestHandler = async (_req, res) => {
-    res.json(await getTeam(res.locals.ctx));
+export const getAppointmentTeam: RequestHandler = async (req, res) => {
+    res.json(await getTeam(res.locals.ctx, req.query as z.input<typeof appointmentsQuerySchema>));
 };
 
 export const getAppointmentById: RequestHandler<{ id: string }> = async (req, res) => {

@@ -49,6 +49,8 @@ async function create(values: object = {}, ctx: Partial<Ctx> = {}) {
 const list = (from: Date, to: Date, ctx: Partial<Ctx> = {}, extra = '') =>
     request('GET', `/?from=${from.toISOString()}&to=${to.toISOString()}${extra}`, undefined, ctx);
 const day = (ctx: Partial<Ctx> = {}, extra = '') => list(at('00:00'), at('00:00', '05'), ctx, extra);
+const team = async (ctx: Partial<Ctx> = {}) =>
+    (await request('GET', `/team?from=${at('00:00').toISOString()}&to=${at('00:00', '05').toISOString()}`, undefined, ctx)).body;
 const works = (professionalId: string, startTime: string, endTime: string) =>
     admin.insert(professionalSchedules).values({ businessId: A, professionalId, weekday: 1, startTime, endTime });
 
@@ -141,6 +143,8 @@ describe('alta', () => {
             startAt: at('09:00').toISOString(),
             endAt: at('10:00').toISOString(),
             notes: 'Quiere un tono frío',
+            createdAt: expect.any(String),
+            createdByName: OWNER,
             client: { id: juli, name: 'Julieta Sosa', phone: '+5491155550101' },
             items: [
                 {
@@ -334,7 +338,7 @@ describe('consulta', () => {
         const other = { businessId: B };
         expect((await day(other)).body).toEqual([]);
         expect(await request('GET', `/${id}`, undefined, other)).toEqual(NOT_FOUND);
-        expect((await request('GET', '/team', undefined, other)).body).toEqual([]);
+        expect((await team(other))).toEqual([]);
     });
 });
 
@@ -359,15 +363,37 @@ describe('permisos', () => {
     });
 
     it('el equipo trae a los activos, y a una profesional solo ella misma', async () => {
-        const team = async (ctx?: Partial<Ctx>) => (await request('GET', '/team', undefined, ctx)).body;
         expect(await team()).toEqual([
-            { id: ana, name: 'Ana Ríos', photoUrl: null },
-            { id: bea, name: 'Beatriz Luna', photoUrl: null },
+            { id: ana, name: 'Ana Ríos', photoUrl: null, schedule: [], timeOff: [] },
+            { id: bea, name: 'Beatriz Luna', photoUrl: null, schedule: [], timeOff: [] },
         ]);
-        expect(await team(beatriz)).toEqual([{ id: bea, name: 'Beatriz Luna', photoUrl: null }]);
+        expect((await team(beatriz)).map(({ id }: { id: string }) => id)).toEqual([bea]);
         expect(await team({ role: 'professional', userId: OWNER })).toEqual([]);
         await admin.update(professionals).set({ isActive: false }).where(eq(professionals.id, ana));
         expect((await team()).map(({ name }: { name: string }) => name)).toEqual(['Beatriz Luna']);
+    });
+
+    it('el equipo trae la semana de cada quien y las ausencias de ese rango', async () => {
+        await works(ana, '14:00', '18:00');
+        await works(ana, '09:00', '13:00');
+        const away = { startAt: at('09:00'), endAt: at('12:00'), reason: 'Trámite' };
+        const closed = { startAt: at('20:00'), endAt: at('10:00', '05'), reason: null };
+        await admin.insert(timeOff).values([
+            { businessId: A, id: crypto.randomUUID(), professionalId: ana, ...away },
+            { businessId: A, id: crypto.randomUUID(), professionalId: null, ...closed },
+            { businessId: A, id: crypto.randomUUID(), professionalId: ana, ...away, startAt: at('00:00', '05'), endAt: at('09:00', '05') },
+        ]);
+        const json = (value: object) => JSON.parse(JSON.stringify(value));
+        const [first, second] = await team();
+        expect(first.schedule).toEqual([
+            { weekday: 1, startTime: '09:00', endTime: '13:00' },
+            { weekday: 1, startTime: '14:00', endTime: '18:00' },
+        ]);
+        expect(first.timeOff).toEqual([json(away), json(closed)]);
+        expect(second).toMatchObject({ schedule: [], timeOff: [json(closed)] });
+        // De la ausencia ajena no se entera.
+        expect((await team(beatriz))[0].timeOff).toEqual([json(closed)]);
+        expect((await request('GET', '/team')).status).toBe(400);
     });
 
     it('en un turno compartido cada una ve solo sus precios', async () => {
@@ -498,6 +524,28 @@ describe('edición', () => {
             client: { id: tomas },
             startAt: at('11:00').toISOString(),
         });
+    });
+});
+
+describe('recuperar con otro horario', () => {
+    const recover = (id: string, body: object = {}) => request('PATCH', `/${id}`, { recover: true, ...body });
+
+    it('confirma y mueve en un solo paso', async () => {
+        const { id } = await create();
+        await request('PUT', `/${id}/status`, { status: 'cancelled' });
+        await create({ clientId: tomas });
+        expect((await recover(id)).body.code).toBe('needs_confirmation');
+        // Avisó: sigue cancelado.
+        expect((await request('GET', `/${id}`)).body.status).toBe('cancelled');
+        const { status, body } = await recover(id, { startAt: at('15:00') });
+        expect([status, body.status, body.startAt]).toEqual([200, 'confirmed', at('15:00').toISOString()]);
+    });
+
+    it('solo sirve para uno cancelado o ausente', async () => {
+        const { id } = await create({ status: 'confirmed' });
+        expect(await recover(id)).toEqual(conflict('invalid_status_change'));
+        await admin.update(appointments).set({ status: 'completed' }).where(eq(appointments.id, id));
+        expect(await recover(id)).toEqual(conflict('invalid_status_change'));
     });
 });
 

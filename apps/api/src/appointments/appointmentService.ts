@@ -69,12 +69,13 @@ export async function getAppointments(ctx: Ctx, query: z.input<typeof appointmen
     });
 }
 
-/** Con quién se puede agendar. */
-export async function getTeam(ctx: Ctx) {
+/** Con quién se puede agendar, y cuándo atiende. */
+export async function getTeam(ctx: Ctx, query: z.input<typeof appointmentsQuerySchema>) {
+    const { from, to } = appointmentsQuerySchema.parse(query);
     return withBusiness(ctx.businessId, async (tx) => {
         const viewer = await getViewer(tx, ctx);
         if (viewer === null) return [];
-        return listTeam(tx, viewer === 'all' ? undefined : viewer);
+        return listTeam(tx, { from, to, professionalId: viewer === 'all' ? undefined : viewer });
     });
 }
 
@@ -112,12 +113,14 @@ export async function createAppointment(ctx: Ctx, input: CreateAppointment, sour
 export async function updateAppointment(ctx: Ctx, id: string, input: UpdateAppointment) {
     assertWritable(ctx);
     const appointmentId = z.uuid().parse(id);
-    const { startAt, items, confirm, ...changes } = updateAppointmentSchema.parse(input);
+    const { startAt, items, recover, confirm, ...changes } = updateAppointmentSchema.parse(input);
     return withBusiness(ctx.businessId, async (tx) => {
         const viewer = await getViewer(tx, ctx);
-        const current = await findOwnForUpdate(tx, viewer, appointmentId);
-        if (!current) return null;
+        const saved = await findOwnForUpdate(tx, viewer, appointmentId);
+        if (!saved) return null;
         assertAllOwn(viewer, items ?? []);
+        if (recover && saved.status === 'completed') throw new ConflictError('invalid_status_change');
+        const current = recover ? saved.changeStatus('confirmed') : saved;
         current.assertEditable();
 
         if (changes.clientId && changes.clientId !== current.clientId) await assertClientAvailable(tx, changes.clientId);
@@ -128,8 +131,8 @@ export async function updateAppointment(ctx: Ctx, id: string, input: UpdateAppoi
             }),
         });
 
-        // Cambiar las notas o el precio no vuelve a avisar por un choque que ya se aceptó.
-        const moved = edited.items.filter((item) => !current.items.some((other) => sameSlot(item, other)));
+        // Cambiar las notas o el precio no vuelve a avisar por un choque que ya se aceptó. Al recuperarlo, su lugar se pudo ocupar.
+        const moved = edited.items.filter((item) => recover || !current.items.some((other) => sameSlot(item, other)));
         await lockAgendas(tx, ctx.businessId, moved.map((item) => item.professionalId));
         if (!confirm) await assertFree(tx, ctx.businessId, appointmentId, moved);
         await saveAppointment(tx, ctx.businessId, edited);
