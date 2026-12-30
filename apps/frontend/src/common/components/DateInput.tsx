@@ -27,11 +27,7 @@ export function DateInput({ value, defaultValue, onChange, name, today, ...field
       {(control) => (
         <Dropdown
           isOpen={open !== null}
-          onClose={() => {
-            // Con Escape, el foco vuelve del almanaque al campo.
-            if (open === 'keyboard') inputRef.current!.focus()
-            setOpen(null)
-          }}
+          onClose={() => setOpen(null)}
           panel={
             <Calendar
               // Al escribir otra fecha, el almanaque la sigue.

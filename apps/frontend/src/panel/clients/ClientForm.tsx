@@ -31,7 +31,13 @@ const FIELD_MESSAGES: Partial<Record<FieldType, string>> = {
   time: 'Poné una hora, como 09:30.',
 }
 
-type Props = { client?: Client; onClose: () => void }
+type Props = {
+  client?: Client
+  /** Con lo que arranca uno nuevo. */
+  initialName?: string
+  onCreated?: (client: Client) => void
+  onClose: () => void
+}
 
 /** Con `client` lo edita; sin él, crea uno. */
 export function ClientForm(props: Props) {
@@ -58,7 +64,7 @@ function changesOf<T extends object>(values: T, saved: object): Partial<T> {
   ) as Partial<T>
 }
 
-function Fields({ client, customFields, onClose }: Props & { customFields: CustomField[] }) {
+function Fields({ client, initialName, onCreated, customFields, onClose }: Props & { customFields: CustomField[] }) {
   const withReminders = usePanel().active.access.features.includes('whatsapp_reminders')
   const { create, update } = useSaveClient()
   const [phone, setPhone] = useState(client?.phone ? formatPhone(client.phone) : '')
@@ -109,7 +115,7 @@ function Fields({ client, customFields, onClose }: Props & { customFields: Custo
       }
       await update(client.id, changes, 'Guardamos los cambios.')
     } else {
-      await create({ ...values.data, customValues: customValues.data })
+      onCreated?.(await create({ ...values.data, customValues: customValues.data }))
     }
     onClose()
   })
@@ -120,7 +126,7 @@ function Fields({ client, customFields, onClose }: Props & { customFields: Custo
         <Input
           label="Nombre y apellido"
           name="name"
-          defaultValue={client?.name}
+          defaultValue={client?.name ?? initialName}
           maxLength={80}
           autoComplete="off"
           error={error('name')}

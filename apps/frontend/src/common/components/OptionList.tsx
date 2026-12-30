@@ -37,7 +37,7 @@ export function OptionList({ id, label, options, value, active, onHover, onPick 
       role="listbox"
       id={id}
       aria-label={label}
-      className="flex max-h-72 scroll-py-1 flex-col gap-0.5 overflow-y-auto overscroll-contain"
+      className="flex max-h-72 scroll-py-1 flex-col gap-0.5 overflow-y-auto overscroll-contain [scrollbar-width:thin]"
     >
       {options.map((option, i) => (
         <div

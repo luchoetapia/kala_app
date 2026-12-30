@@ -17,6 +17,7 @@ import { FaqPage } from './landing/FaqPage.tsx'
 import { HomePage } from './landing/HomePage.tsx'
 import { LandingLayout } from './landing/LandingLayout.tsx'
 import { TermsPage } from './landing/TermsPage.tsx'
+import { AppointmentsPage } from './panel/appointments/AppointmentsPage.tsx'
 import { ClientsPage } from './panel/clients/ClientsPage.tsx'
 import { PanelHomePage } from './panel/PanelHomePage.tsx'
 import { PanelLayout } from './panel/PanelLayout.tsx'
@@ -30,6 +31,7 @@ const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false 
 
 /** Las secciones que ya tienen su pantalla. */
 const sectionPages: Record<string, ReactNode> = {
+  '/panel/turnos': <AppointmentsPage />,
   '/panel/clientes': <ClientsPage />,
   '/panel/servicios': <ServicesPage />,
   '/panel/profesionales': <ProfessionalsPage />,

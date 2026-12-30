@@ -33,6 +33,21 @@ export function useService(service: Service) {
   })
 }
 
+/** Todos, para elegir uno: también los inactivos, que pueden estar en un turno viejo. */
+export function useAllServices() {
+  return useQuery({
+    queryKey: [...useServicesKey(), 'all'],
+    async queryFn({ signal }) {
+      const services: Service[] = []
+      for (let page = 1; ; page++) {
+        const { items, total } = await apiService.get<Paginated<Service>>(`/services?page=${page}&pageSize=100`, { signal })
+        services.push(...items)
+        if (!items.length || services.length >= total) return services
+      }
+    },
+  })
+}
+
 export function useCategories() {
   return useQuery({
     queryKey: [...useServicesKey(), 'categories'],

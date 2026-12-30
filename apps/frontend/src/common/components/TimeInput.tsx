@@ -79,13 +79,13 @@ function Column({ label, options, value, onPick }: ColumnProps) {
 
   useEffect(() => {
     const chosen = chosenRef.current
-    if (chosen) chosen.parentElement!.scrollTop = chosen.offsetTop - chosen.parentElement!.offsetTop - 88
+    if (chosen) chosen.parentElement!.scrollTop = chosen.offsetTop - chosen.parentElement!.offsetTop - 92
   }, [])
 
   return (
     <div className="flex flex-col">
       <p className="pb-1 text-center text-sm font-medium text-gray">{label}</p>
-      <div role="group" aria-label={label} className="flex h-56 w-20 flex-col gap-0.5 overflow-y-auto overscroll-contain">
+      <div role="group" aria-label={label} className="flex h-56 w-20 flex-col gap-0.5 overflow-y-auto overscroll-contain [scrollbar-width:thin]">
         {options.map((option) => (
           <button
             key={option}

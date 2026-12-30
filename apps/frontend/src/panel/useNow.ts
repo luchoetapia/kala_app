@@ -1,5 +1,5 @@
-import { localMoment } from '@kala_app/shared'
 import { useEffect, useState } from 'react'
+import { dayOf } from '../common/helpers/calendar.ts'
 import { usePanel } from './usePanel.ts'
 
 /** La hora actual, al día con un margen de medio minuto. */
@@ -13,4 +13,4 @@ export function useNow() {
 }
 
 /** La fecha del negocio, como 2027-01-05. */
-export const useToday = () => localMoment(useNow(), usePanel().business.timezone).date
+export const useToday = () => dayOf(useNow(), usePanel().business.timezone)

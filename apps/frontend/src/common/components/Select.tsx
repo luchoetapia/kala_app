@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useId, useRef, useState } from 'react'
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react'
 import { matches, optionId } from '../helpers/options.ts'
 import { Dropdown } from './Dropdown.tsx'
 import { Field, type FieldProps } from './Field.tsx'
@@ -29,6 +29,7 @@ export function Select<T extends string>({
   ...field
 }: Props<T>) {
   const listId = useId()
+  const searchRef = useRef<HTMLInputElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const typed = useRef({ text: '', at: 0 })
   const [isOpen, setIsOpen] = useState(false)
@@ -36,6 +37,11 @@ export function Select<T extends string>({
   const [active, setActive] = useState(-1)
   const shown = searchable ? options.filter(({ label }) => matches(label, search)) : options
   const chosen = options.find((option) => option.value === value)
+
+  // Recién acá la ventana está a la vista y puede recibir el foco.
+  useEffect(() => {
+    if (isOpen) searchRef.current?.focus()
+  }, [isOpen])
 
   function open() {
     setSearch('')
@@ -46,6 +52,7 @@ export function Select<T extends string>({
   }
 
   function close() {
+    typed.current.text = ''
     setIsOpen(false)
     buttonRef.current!.focus()
   }
@@ -94,7 +101,10 @@ export function Select<T extends string>({
       {(control) => (
         <Dropdown
           isOpen={isOpen}
-          onClose={() => setIsOpen(false)}
+          onClose={() => {
+            typed.current.text = ''
+            setIsOpen(false)
+          }}
           matchWidth
           panel={
             <div onKeyDown={searchable ? onKeyDown : undefined}>
@@ -102,7 +112,7 @@ export function Select<T extends string>({
                 <div className="relative mb-1.5">
                   <Icon name="search" className="pointer-events-none absolute top-3 left-3 size-5 text-gray" />
                   <input
-                    autoFocus
+                    ref={searchRef}
                     type="search"
                     role="combobox"
                     aria-expanded

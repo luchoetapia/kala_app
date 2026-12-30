@@ -4,6 +4,9 @@ import { formatDate } from './format.ts'
 const DAY_MS = 24 * 60 * 60 * 1000
 const toIso = (at: number) => new Date(at).toISOString().slice(0, 10)
 
+/** El día que marca el calendario del negocio en ese instante. */
+export const dayOf = (at: Date, timeZone: string) => formatDate(at, timeZone).split('/').reverse().join('-')
+
 export const addDays = (date: string, days: number) => toIso(Date.parse(date) + days * DAY_MS)
 
 /** 1 es lunes y 7 es domingo. */

@@ -25,7 +25,12 @@ export function Dropdown({ isOpen, onClose, children, panel, matchWidth }: Props
   // En el celular, tocar afuera no siempre le saca el foco al campo.
   useEffect(() => {
     if (!isOpen) return
-    const closeOutside = ({ target }: PointerEvent) => !rootRef.current?.contains(target as Node) && onClose()
+    const closeOutside = (event: PointerEvent) => {
+      if (rootRef.current?.contains(event.target as Node)) return
+      // En el fondo de un modal, el primer toque cierra solo esto.
+      if (event.target instanceof HTMLDialogElement) event.preventDefault()
+      onClose()
+    }
     document.addEventListener('pointerdown', closeOutside)
     return () => document.removeEventListener('pointerdown', closeOutside)
   }, [isOpen, onClose])
@@ -39,6 +44,7 @@ export function Dropdown({ isOpen, onClose, children, panel, matchWidth }: Props
         if (event.key !== 'Escape' || !isOpen) return
         // Sin esto también se cerraría el modal.
         event.preventDefault()
+        rootRef.current!.querySelector<HTMLElement>('input, button')?.focus()
         onClose()
       }}
     >
