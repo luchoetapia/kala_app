@@ -83,7 +83,7 @@ export function CustomFieldForm({ field, onClose, onBack }: Props) {
               label="Tipo de dato"
               options={typeOptions}
               value={type}
-              onChange={(event) => setType(event.target.value as FieldType)}
+              onChange={setType}
               // Hasta saber si se usa, no se puede cambiar.
               disabled={!!field && usage?.isUsed !== false}
               help={isUsed ? 'No se puede cambiar porque ya hay clientes con este dato.' : FIELD_TYPE_LABELS[type].help}

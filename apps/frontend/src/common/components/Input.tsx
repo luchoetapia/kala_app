@@ -1,4 +1,4 @@
-import { type ComponentProps, type ReactNode, useId, useState } from 'react'
+import { type ComponentProps, type ReactNode, useState } from 'react'
 import { Button } from './Button.tsx'
 import { Field, type FieldProps } from './Field.tsx'
 import { Icon } from './Icon.tsx'
@@ -8,8 +8,6 @@ type Props = FieldProps & {
   start?: ReactNode
   /** Un símbolo al final, como %. */
   end?: string
-  /** Valores para elegir; se puede escribir otro. */
-  suggestions?: string[]
   /** Para un texto de varios renglones. `grow` arranca en uno y crece al escribir. */
   multiline?: boolean | 'grow'
 } & Omit<ComponentProps<'input'>, 'id' | 'className'>
@@ -24,12 +22,10 @@ export function Input({
   className,
   start,
   end,
-  suggestions,
   multiline,
   type = 'text',
   ...props
 }: Props) {
-  const listId = useId()
   const [visible, setVisible] = useState(false)
   const isPassword = type === 'password'
 
@@ -54,20 +50,12 @@ export function Input({
               {...props}
               {...control}
               type={isPassword && visible ? 'text' : type}
-              list={suggestions && listId}
-              className={`${control.className} ${compact ? 'max-sm:[&::-webkit-calendar-picker-indicator]:hidden' : 'h-13'} ${isPassword ? 'pr-14' : end ? 'pr-11' : ''} ${typeof start === 'string' ? 'pl-8.5' : start ? 'pl-12.5' : ''}`}
+              className={`${control.className} ${compact ? '' : 'h-13'} ${isPassword ? 'pr-14' : end ? 'pr-11' : ''} ${typeof start === 'string' ? 'pl-8.5' : start ? 'pl-12.5' : ''}`}
             />
             {end && (
               <span aria-hidden="true" className="absolute inset-y-0 right-4 flex items-center text-[17px] text-gray">
                 {end}
               </span>
-            )}
-            {suggestions && (
-              <datalist id={listId}>
-                {suggestions.map((value) => (
-                  <option key={value} value={value} />
-                ))}
-              </datalist>
             )}
             {isPassword && (
               <Button

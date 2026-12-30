@@ -1,7 +1,10 @@
 import type { CustomValue } from '@kala_app/shared'
 import { Button } from '../../common/components/Button.tsx'
+import { DateInput } from '../../common/components/DateInput.tsx'
 import { Input } from '../../common/components/Input.tsx'
+import { TimeInput } from '../../common/components/TimeInput.tsx'
 import { formatDecimal } from '../../common/helpers/format.ts'
+import { useToday } from '../useNow.ts'
 import { type Choice, isTyped } from './readCustomValue.ts'
 import type { CustomField } from './useCustomFields.ts'
 
@@ -12,13 +15,18 @@ type Props = {
   choice: Choice | undefined
   onChoose: (choice: Choice) => void
   error?: string
+  onEdit: () => void
 }
 
-export function CustomFieldInput({ field, value, choice, onChoose, error }: Props) {
+export function CustomFieldInput({ field, value, choice, onChoose, error, onEdit }: Props) {
   const { id, label, type, options, unit } = field
+  const today = useToday()
 
   if (isTyped(field)) {
     const saved = typeof value === 'number' ? formatDecimal(value) : value === undefined ? '' : `${value}`
+    const picker = { label, name: id, defaultValue: saved, error, onChange: onEdit, className: 'max-w-64' }
+    if (type === 'date') return <DateInput {...picker} today={today} />
+    if (type === 'time') return <TimeInput {...picker} />
     return (
       <Input
         label={label}
@@ -28,9 +36,7 @@ export function CustomFieldInput({ field, value, choice, onChoose, error }: Prop
         error={error}
         {...(type === 'text'
           ? { multiline: 'grow', maxLength: 1000 }
-          : type === 'number'
-            ? { inputMode: 'decimal', end: unit ?? undefined }
-            : { type })}
+          : { inputMode: 'decimal', end: unit ?? undefined })}
         className={type === 'text' ? '' : 'max-w-64'}
       />
     )

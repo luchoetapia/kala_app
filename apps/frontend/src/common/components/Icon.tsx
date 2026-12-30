@@ -54,6 +54,13 @@ const icons = {
       <path d="M5 15.5A1 1 0 0 1 4.5 14.6V6A1.5 1.5 0 0 1 6 4.5h8.6a1 1 0 0 1 .9.5" />
     </>
   ),
+  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M12 7.5V12l3 2" />
+    </>
+  ),
   arrowUp: <path d="M12 19V5.5M6 11l6-6 6 6" />,
   arrowDown: <path d="M12 5v13.5M6 13l6 6 6-6" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,

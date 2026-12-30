@@ -2,9 +2,11 @@ import { serviceSchema } from '@kala_app/shared'
 import { useState } from 'react'
 import { Button } from '../../common/components/Button.tsx'
 import { Checkbox } from '../../common/components/Checkbox.tsx'
+import { Combobox } from '../../common/components/Combobox.tsx'
 import { Input } from '../../common/components/Input.tsx'
 import { Modal, ModalBody, ModalFooter } from '../../common/components/Modal.tsx'
 import { formatDuration, formatMoney, parseMoney } from '../../common/helpers/format.ts'
+import { matches } from '../../common/helpers/options.ts'
 import { useFieldErrors } from '../../common/helpers/useFieldErrors.ts'
 import { useSubmit } from '../../common/helpers/useSubmit.ts'
 import { usePanel } from '../usePanel.ts'
@@ -22,6 +24,7 @@ export function ServiceForm({ service, onClose }: { service?: Service; onClose: 
   const { data: categories = [] } = useCategories()
   const { create, update } = useSaveService()
   const [minutes, setMinutes] = useState(service ? `${service.durationMinutes}` : '')
+  const [category, setCategory] = useState(service?.category ?? '')
   const [toQuote, setToQuote] = useState(service?.price === null)
   const { error, showErrors, formProps } = useFieldErrors(MESSAGES)
 
@@ -29,7 +32,7 @@ export function ServiceForm({ service, onClose }: { service?: Service; onClose: 
     const result = serviceSchema.safeParse({
       name: fields.name,
       description: fields.description.trim() || null,
-      category: fields.category.trim() || null,
+      category: category.trim() || null,
       durationMinutes: Number(minutes),
       price: toQuote ? null : parseMoney(fields.price),
       isActive: 'isActive' in fields,
@@ -58,14 +61,14 @@ export function ServiceForm({ service, onClose }: { service?: Service; onClose: 
             defaultValue={service?.description ?? ''}
             maxLength={500}
           />
-          <Input
+          <Combobox
             label="Categoría"
             optional
-            name="category"
-            defaultValue={service?.category ?? ''}
+            value={category}
+            onChange={setCategory}
+            options={categories.filter((name) => matches(name, category)).map((name) => ({ value: name, label: name }))}
+            onPick={(option) => setCategory(option.value)}
             maxLength={60}
-            autoComplete="off"
-            suggestions={categories}
             help={categories.length ? 'Elegí una que ya uses o escribí una nueva.' : 'Sirve para agrupar, por ejemplo Color o Corte.'}
           />
           <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">

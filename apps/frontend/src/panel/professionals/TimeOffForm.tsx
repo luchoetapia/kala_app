@@ -2,33 +2,35 @@ import { timeOffSchema } from '@kala_app/shared'
 import { useState } from 'react'
 import { Button } from '../../common/components/Button.tsx'
 import { Checkbox } from '../../common/components/Checkbox.tsx'
+import { DateInput } from '../../common/components/DateInput.tsx'
 import { Input } from '../../common/components/Input.tsx'
 import { Modal, ModalBody, ModalFooter } from '../../common/components/Modal.tsx'
+import { TimeInput } from '../../common/components/TimeInput.tsx'
+import { addDays } from '../../common/helpers/calendar.ts'
 import { toInstant } from '../../common/helpers/format.ts'
 import { useFieldErrors } from '../../common/helpers/useFieldErrors.ts'
 import { useSubmit } from '../../common/helpers/useSubmit.ts'
+import { useToday } from '../useNow.ts'
 import { usePanel } from '../usePanel.ts'
 import { useSaveProfessional } from './useProfessionals.ts'
-
-const DAY_MS = 24 * 60 * 60 * 1000
 
 const MESSAGES = {
   startAt: 'Elegí cuándo empieza.',
   endAt: 'Tiene que terminar después de empezar, y de hoy en adelante.',
 }
 
-function nextDay(date: string) {
-  const day = Date.parse(date)
-  return Number.isNaN(day) ? '' : new Date(day + DAY_MS).toISOString().slice(0, 10)
-}
+const nextDay = (date: string) => (Number.isNaN(Date.parse(date)) ? '' : addDays(date, 1))
 
 type Props = { professional: { id: string; name: string }; onClose: () => void; onBack: () => void }
 
 export function TimeOffForm({ professional: { id, name }, onClose, onBack }: Props) {
   const { timezone } = usePanel().business
   const { addTimeOff } = useSaveProfessional()
-  const { error, showErrors, formProps } = useFieldErrors(MESSAGES)
+  const { error, clearError, showErrors, formProps } = useFieldErrors(MESSAGES)
   const [allDay, setAllDay] = useState(true)
+  const today = useToday()
+  const startProps = { error: error('startAt'), onChange: () => clearError('startAt') }
+  const endProps = { error: error('endAt'), onChange: () => clearError('endAt') }
 
   const { sending, onSubmit } = useSubmit(async (fields) => {
     const result = timeOffSchema.safeParse({
@@ -58,13 +60,13 @@ export function TimeOffForm({ professional: { id, name }, onClose, onBack }: Pro
             Todo el día
           </Checkbox>
           <div className={`grid gap-x-4 gap-y-5 ${allDay ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
-            <Input label={allDay ? 'Primer día ausente' : 'Día'} type="date" name="startDate" error={error('startAt')} />
+            <DateInput label={allDay ? 'Primer día ausente' : 'Día'} today={today} name="startDate" {...startProps} />
             {allDay ? (
-              <Input key="endDate" label="Último día ausente" type="date" name="endDate" error={error('endAt')} />
+              <DateInput key="endDate" label="Último día ausente" today={today} name="endDate" {...endProps} />
             ) : (
               <>
-                <Input key="startTime" label="Desde" type="time" name="startTime" />
-                <Input key="endTime" label="Hasta" type="time" name="endTime" error={error('endAt')} />
+                <TimeInput key="startTime" label="Desde" name="startTime" onChange={startProps.onChange} />
+                <TimeInput key="endTime" label="Hasta" name="endTime" {...endProps} />
               </>
             )}
           </div>

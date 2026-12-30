@@ -3,7 +3,7 @@ import { Button } from '../../common/components/Button.tsx'
 import { Checkbox } from '../../common/components/Checkbox.tsx'
 import { Heading } from '../../common/components/Heading.tsx'
 import { Icon } from '../../common/components/Icon.tsx'
-import { Input } from '../../common/components/Input.tsx'
+import { TimeInput } from '../../common/components/TimeInput.tsx'
 import { WEEKDAYS } from './weekdays.ts'
 
 type Props = {
@@ -54,22 +54,20 @@ export function ScheduleFields({ slots, onChange, showErrors }: Props) {
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
                   {daySlots.map((slot, i) => (
                     <div key={i} className="flex items-center gap-2">
-                      <Input
+                      <TimeInput
                         compact
-                        type="time"
                         label={`${label}, desde`}
                         value={slot.startTime}
-                        onChange={(event) => edit(slot, { startTime: event.target.value })}
+                        onChange={(startTime) => edit(slot, { startTime })}
                         error={error}
                         className="min-w-0 flex-1"
                       />
                       a
-                      <Input
+                      <TimeInput
                         compact
-                        type="time"
                         label={`${label}, hasta`}
                         value={slot.endTime}
-                        onChange={(event) => edit(slot, { endTime: event.target.value })}
+                        onChange={(endTime) => edit(slot, { endTime })}
                         error={error}
                         className="min-w-0 flex-1"
                       />

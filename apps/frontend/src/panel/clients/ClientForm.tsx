@@ -1,4 +1,4 @@
-import { type Client, clientSchema, customValuesSchema, formatPhone, lastDayOf } from '@kala_app/shared'
+import { type Client, clientSchema, customValuesSchema, type FieldType, formatPhone, lastDayOf } from '@kala_app/shared'
 import { useState } from 'react'
 import { Alert } from '../../common/components/Alert.tsx'
 import { Button } from '../../common/components/Button.tsx'
@@ -23,6 +23,12 @@ const MESSAGES = {
   phone: 'Revisá el número. Escribilo con código de área, como 11 5555-0100.',
   email: 'Escribí un email válido, como nombre@correo.com.',
   birthDay: 'Completá un día y un mes que existan, o dejá los dos vacíos.',
+}
+
+const FIELD_MESSAGES: Partial<Record<FieldType, string>> = {
+  number: 'Poné un número, como 12 o 12,5.',
+  date: 'Poné una fecha que exista, como 05/01/2027.',
+  time: 'Poné una hora, como 09:30.',
 }
 
 type Props = { client?: Client; onClose: () => void }
@@ -59,9 +65,9 @@ function Fields({ client, customFields, onClose }: Props & { customFields: Custo
   const [birthDay, setBirthDay] = useState(`${client?.birthDay ?? ''}`)
   const [birthMonth, setBirthMonth] = useState(`${client?.birthMonth ?? ''}`)
   const [choices, setChoices] = useState<Record<string, Choice>>(() => (client?.customValues ?? {}) as Record<string, Choice>)
-  const { error, showErrors, formProps } = useFieldErrors({
+  const { error, clearError, showErrors, formProps } = useFieldErrors({
     ...MESSAGES,
-    ...Object.fromEntries(customFields.map(({ id }) => [id, 'Poné un número, como 12 o 12,5.'])),
+    ...Object.fromEntries(customFields.map(({ id, type }) => [id, FIELD_MESSAGES[type]])),
   })
   const samePhone = useSamePhone(useDebounced(phone), client?.id)
 
@@ -175,10 +181,9 @@ function Fields({ client, customFields, onClose }: Props & { customFields: Custo
             />
             <Select
               label="Mes"
-              name="birthMonth"
               value={birthMonth}
-              onChange={(event) => changeMonth(event.target.value)}
-              options={[{ value: '', label: 'Elegí el mes' }, ...MONTHS]}
+              onChange={changeMonth}
+              options={[{ value: '', label: 'Sin elegir' }, ...MONTHS]}
             />
           </div>
           {error('birthDay') && (
@@ -200,6 +205,7 @@ function Fields({ client, customFields, onClose }: Props & { customFields: Custo
                 choice={choices[field.id]}
                 onChoose={(choice) => setChoices({ ...choices, [field.id]: choice })}
                 error={error(field.id)}
+                onEdit={() => clearError(field.id)}
               />
             ))}
           </section>

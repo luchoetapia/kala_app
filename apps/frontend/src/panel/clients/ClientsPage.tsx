@@ -145,14 +145,14 @@ function Clients() {
               label="Estado"
               options={statusOptions}
               value={filters.status}
-              onChange={(event) => change({ status: event.target.value as Filters['status'] })}
+              onChange={(status) => change({ status })}
               className="min-w-0 flex-[1_1_150px]"
             />
             <Select
               label="Ordenar por"
               options={sortOptions}
               value={filters.sort}
-              onChange={(event) => change({ sort: event.target.value as Filters['sort'] })}
+              onChange={(sort) => change({ sort })}
               className="min-w-0 flex-[1_1_250px]"
             />
           </div>

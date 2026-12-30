@@ -100,8 +100,8 @@ export function ServicesPage() {
               label="Ordenar por"
               options={sortOptions}
               value={sort}
-              onChange={(event) => {
-                setSort(event.target.value as ServiceSort)
+              onChange={(next) => {
+                setSort(next)
                 setPage(1)
               }}
               className="min-w-0 flex-[1_1_280px]"
