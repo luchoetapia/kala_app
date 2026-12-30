@@ -1,0 +1,23 @@
+import type { appointmentsQuerySchema } from '@kala_app/shared';
+import type { RequestHandler } from 'express';
+import type { z } from 'zod';
+
+import { createAppointment, getAppointment, getAppointments, getTeam } from './appointmentService.js';
+
+export const listAppointmentsInRange: RequestHandler = async (req, res) => {
+    res.json(await getAppointments(res.locals.ctx, req.query as z.input<typeof appointmentsQuerySchema>));
+};
+
+export const getAppointmentTeam: RequestHandler = async (_req, res) => {
+    res.json(await getTeam(res.locals.ctx));
+};
+
+export const getAppointmentById: RequestHandler<{ id: string }> = async (req, res) => {
+    const appointment = await getAppointment(res.locals.ctx, req.params.id);
+    if (!appointment) return void res.status(404).json({ code: 'not_found' });
+    res.json(appointment);
+};
+
+export const postAppointment: RequestHandler = async (req, res) => {
+    res.status(201).json(await createAppointment(res.locals.ctx, req.body ?? {}));
+};

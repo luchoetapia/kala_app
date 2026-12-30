@@ -5,6 +5,8 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
 
+import { createApp } from '../src/app.js';
+import type { Ctx } from '../src/business/context.js';
 import { pool } from '../src/db/client.js';
 import { appointmentItems, appointments } from '../src/db/schema/appointments.js';
 import { businesses, users } from '../src/db/schema/auth.js';
@@ -12,6 +14,8 @@ import { clients } from '../src/db/schema/clients.js';
 import { professionals, professionalSchedules, timeOff } from '../src/db/schema/professional.js';
 import { services } from '../src/db/schema/services.js';
 import { withBusiness } from '../src/db/withBusiness.js';
+import { appointmentsRouter } from '../src/routes/appointments.js';
+import { requestAs } from './requestAs.js';
 
 const adminPool = new Pool({ connectionString: inject('testAdminUrl') });
 const admin = drizzle(adminPool);
@@ -26,6 +30,27 @@ const [ana, bea, juli, tomas, cut, color] = Array.from({ length: 6 }, () => cryp
 
 /** Lunes 4 de enero de 2027, hora de Buenos Aires. */
 const at = (time: string, day = '04') => new Date(`2027-01-${day}T${time}:00-03:00`);
+const beatriz = { role: 'professional', userId: BEA_USER } as const;
+const NOT_FOUND = { status: 404, body: { code: 'not_found' } };
+const forbidden = (code: string) => ({ status: 403, body: { code } });
+const conflict = (code: string) => ({ status: 409, body: { code } });
+
+const request = (method: string, path = '/', body?: object, ctx: Partial<Ctx> = {}) =>
+    requestAs({ businessId: A, userId: OWNER, ...ctx }, appointmentsRouter, method, path, body);
+const item = (professionalId = ana, values: object = {}) => ({ serviceId: cut, professionalId, ...values });
+const post = (values: object = {}, ctx: Partial<Ctx> = {}) =>
+    request('POST', '/', { clientId: juli, startAt: at('09:00'), items: [item()], ...values }, ctx);
+async function create(values: object = {}, ctx: Partial<Ctx> = {}) {
+    const res = await post(values, ctx);
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    return res.body;
+}
+const list = (from: Date, to: Date, ctx: Partial<Ctx> = {}, extra = '') =>
+    request('GET', `/?from=${from.toISOString()}&to=${to.toISOString()}${extra}`, undefined, ctx);
+const day = (ctx: Partial<Ctx> = {}, extra = '') => list(at('00:00'), at('00:00', '05'), ctx, extra);
+const works = (professionalId: string, startTime: string, endTime: string) =>
+    admin.insert(professionalSchedules).values({ businessId: A, professionalId, weekday: 1, startTime, endTime });
+
 const pgError = (code: string) => expect.objectContaining({ cause: expect.objectContaining({ code }) });
 
 const clean = async () => {
@@ -102,5 +127,266 @@ describe('tablas', () => {
         });
         await admin.delete(businesses).where(eq(businesses.id, A));
         expect(await admin.select().from(appointmentItems).where(eq(appointmentItems.businessId, A))).toEqual([]);
+    });
+});
+
+describe('alta', () => {
+    it('copia precio y duración del servicio', async () => {
+        const created = await create({ notes: ' Quiere un tono frío ' });
+        expect(created).toEqual({
+            id: created.id,
+            status: 'pending',
+            source: 'panel',
+            startAt: at('09:00').toISOString(),
+            endAt: at('10:00').toISOString(),
+            notes: 'Quiere un tono frío',
+            client: { id: juli, name: 'Julieta Sosa', phone: '+5491155550101' },
+            items: [
+                {
+                    id: created.items[0].id,
+                    serviceId: cut,
+                    serviceName: 'Corte',
+                    professionalId: ana,
+                    professionalName: 'Ana Ríos',
+                    startAt: at('09:00').toISOString(),
+                    endAt: at('10:00').toISOString(),
+                    price: 15000,
+                },
+            ],
+        });
+        await admin.update(services).set({ price: 99999, durationMinutes: 5 }).where(eq(services.id, cut));
+        expect(await request('GET', `/${created.id}`)).toEqual({ status: 200, body: created });
+        const [saved] = await admin.select().from(appointments).where(eq(appointments.id, created.id));
+        expect(saved!.createdBy).toBe(OWNER);
+    });
+
+    it('respeta el precio y la duración que llegan', async () => {
+        const created = await create({ items: [item(ana, { price: null, durationMinutes: 90 })] });
+        expect(created.endAt).toBe(at('10:30').toISOString());
+        expect(created.items[0].price).toBeNull();
+        expect((await create({ startAt: at('12:00'), items: [item(ana, { price: 0 })] })).items[0].price).toBe(0);
+    });
+
+    it('los servicios van uno detrás del otro', async () => {
+        const created = await create({ items: [item(ana, { serviceId: color }), item(bea)] });
+        expect(created.items.map((i: { startAt: string; endAt: string }) => [i.startAt, i.endAt])).toEqual([
+            [at('09:00').toISOString(), at('11:00').toISOString()],
+            [at('11:00').toISOString(), at('12:00').toISOString()],
+        ]);
+        expect(created.endAt).toBe(at('12:00').toISOString());
+    });
+
+    it('nace confirmado si se pide', async () => {
+        expect((await create({ status: 'confirmed' })).status).toBe('confirmed');
+    });
+
+    it.each([
+        ['sin servicios', { items: [] }],
+        ['sin cliente', { clientId: null }],
+        ['hora inválida', { startAt: '09:00' }],
+        ['estado que no es de alta', { status: 'completed' }],
+        ['duración cero', { items: [item(ana, { durationMinutes: 0 })] }],
+        ['un servicio con id', { items: [item(ana, { id: crypto.randomUUID() })] }],
+    ])('rechaza: %s', async (_, values) => {
+        expect(await post(values)).toMatchObject({ status: 400, body: { code: 'bad_request' } });
+    });
+
+    it('rechaza lo que no está disponible', async () => {
+        await admin.update(clients).set({ isArchived: true }).where(eq(clients.id, tomas));
+        expect(await post({ clientId: tomas })).toEqual(conflict('client_unavailable'));
+        expect(await post({ clientId: crypto.randomUUID() })).toEqual(conflict('client_unavailable'));
+        // El cliente existe, pero es de otro negocio.
+        expect(await post({}, { businessId: B })).toEqual(conflict('client_unavailable'));
+        await admin.update(services).set({ isActive: false }).where(eq(services.id, color));
+        expect(await post({ items: [item(ana, { serviceId: color })] })).toEqual(conflict('service_unavailable'));
+        await admin.update(professionals).set({ isActive: false }).where(eq(professionals.id, bea));
+        expect(await post({ items: [item(bea)] })).toEqual(conflict('professional_unavailable'));
+        expect((await day()).body).toEqual([]);
+    });
+});
+
+describe('choques con la agenda', () => {
+    it('avisa si se pisa y lo acepta con confirm', async () => {
+        await create();
+        const second = { clientId: tomas, startAt: at('09:30') };
+        expect(await post(second)).toEqual({
+            status: 409,
+            body: {
+                code: 'needs_confirmation',
+                conflicts: [
+                    {
+                        type: 'overlap',
+                        professionalId: ana,
+                        startAt: at('09:00').toISOString(),
+                        endAt: at('10:00').toISOString(),
+                        clientName: 'Julieta Sosa',
+                    },
+                ],
+            },
+        });
+        await create({ ...second, confirm: true });
+        await create({ ...second, items: [item(bea)] });
+    });
+
+    it('dos turnos seguidos no se pisan', async () => {
+        await create();
+        await create({ startAt: at('10:00') });
+        await create({ startAt: at('08:00') });
+    });
+
+    it('un turno que tapa a varios los avisa a todos, una sola vez', async () => {
+        await create({ startAt: at('10:00') });
+        await create({ startAt: at('11:00'), clientId: tomas });
+        const res = await post({ items: [item(ana, { durationMinutes: 90 }), item(ana, { durationMinutes: 90 })] });
+        expect(res.body.conflicts.map((c: { clientName: string }) => c.clientName)).toEqual(['Julieta Sosa', 'Tomás Quiroga']);
+    });
+
+    it('dos a la vez: entra uno solo', async () => {
+        const results = await Promise.all([post(), post({ clientId: tomas }), post(), post({ clientId: tomas })]);
+        expect(results.map((r) => r.status).sort()).toEqual([201, 409, 409, 409]);
+    });
+
+    it('dos altas con el equipo en distinto orden no se traban', async () => {
+        const results = await Promise.all(
+            Array.from({ length: 6 }, (_, i) => post({ items: i % 2 ? [item(ana), item(bea)] : [item(bea), item(ana)] })),
+        );
+        // Ana y después Bea, o al revés: esos dos entran a la vez.
+        expect(results.map((r) => r.status).sort()).toEqual([201, 201, 409, 409, 409, 409]);
+    });
+
+    it.each([
+        ['de la profesional', ana],
+        ['de todo el negocio', null],
+    ])('avisa ausencias y fuera de horario juntos: %s', async (_, professionalId) => {
+        await works(ana, '14:00', '18:00');
+        await admin.insert(timeOff).values({
+            businessId: A,
+            id: crypto.randomUUID(),
+            professionalId,
+            startAt: at('00:00'),
+            endAt: at('00:00', '05'),
+            reason: 'Vacaciones',
+        });
+        const res = await post();
+        expect(res.status).toBe(409);
+        expect(res.body.conflicts).toEqual([
+            {
+                type: 'time_off',
+                professionalId: ana,
+                startAt: at('00:00').toISOString(),
+                endAt: at('00:00', '05').toISOString(),
+                reason: 'Vacaciones',
+            },
+            {
+                type: 'outside_schedule',
+                professionalId: ana,
+                startAt: at('09:00').toISOString(),
+                endAt: at('10:00').toISOString(),
+            },
+        ]);
+        // El día siguiente ya está libre, y no atiende.
+        expect((await post({ startAt: at('00:00', '05') })).body.conflicts).toMatchObject([{ type: 'outside_schedule' }]);
+    });
+
+    it('controla el horario con el reloj del negocio', async () => {
+        await works(ana, '20:00', '23:00');
+        await create({ startAt: at('21:30') });
+    });
+});
+
+describe('consulta', () => {
+    it('trae lo que toca el rango, en orden', async () => {
+        const second = await create({ startAt: at('15:00') });
+        const first = await create();
+        const ids = async (from: string, to: string) =>
+            (await list(at(from), at(to))).body.map(({ id }: { id: string }) => id);
+        expect(await ids('00:00', '23:00')).toEqual([first.id, second.id]);
+        expect(await ids('09:30', '12:00')).toEqual([first.id]);
+        expect(await ids('10:00', '15:00')).toEqual([]);
+        expect((await list(at('00:00'), new Date(at('00:00').getTime() + 46 * 86_400_000))).status).toBe(400);
+        expect((await request('GET')).status).toBe(400);
+    });
+
+    it('filtra por profesional y trae el turno entero', async () => {
+        const shared = await create({ items: [item(ana), item(bea)] });
+        await create({ startAt: at('15:00') });
+        const { body } = await day({}, `&professionalId=${bea}`);
+        expect(body).toEqual([shared]);
+    });
+
+    it('otro negocio no lo ve', async () => {
+        const { id } = await create();
+        const other = { businessId: B };
+        expect((await day(other)).body).toEqual([]);
+        expect(await request('GET', `/${id}`, undefined, other)).toEqual(NOT_FOUND);
+        expect((await request('GET', '/team', undefined, other)).body).toEqual([]);
+    });
+});
+
+describe('permisos', () => {
+    it('una profesional solo se agenda a ella', async () => {
+        await create({ items: [item(bea)] }, beatriz);
+        const values = { startAt: at('15:00') };
+        expect(await post({ ...values, items: [item(ana)] }, beatriz)).toEqual(forbidden('not_your_appointment'));
+        expect(await post({ ...values, items: [item(bea), item(ana)] }, beatriz)).toEqual(forbidden('not_your_appointment'));
+        // Es del equipo, pero no tiene ficha de profesional.
+        expect(await post(values, { role: 'professional', userId: OWNER })).toEqual(forbidden('not_your_appointment'));
+    });
+
+    it('una profesional ve solo donde atiende', async () => {
+        const own = await create({ items: [item(bea)] });
+        const other = await create();
+        expect((await day(beatriz)).body.map(({ id }: { id: string }) => id)).toEqual([own.id]);
+        expect((await day(beatriz, `&professionalId=${ana}`)).body).toEqual([]);
+        expect((await request('GET', `/${own.id}`, undefined, beatriz)).status).toBe(200);
+        expect(await request('GET', `/${other.id}`, undefined, beatriz)).toEqual(NOT_FOUND);
+        expect((await day({ role: 'professional', userId: OWNER })).body).toEqual([]);
+    });
+
+    it('el equipo trae a los activos, y a una profesional solo ella misma', async () => {
+        const team = async (ctx?: Partial<Ctx>) => (await request('GET', '/team', undefined, ctx)).body;
+        expect(await team()).toEqual([
+            { id: ana, name: 'Ana Ríos', photoUrl: null },
+            { id: bea, name: 'Beatriz Luna', photoUrl: null },
+        ]);
+        expect(await team(beatriz)).toEqual([{ id: bea, name: 'Beatriz Luna', photoUrl: null }]);
+        expect(await team({ role: 'professional', userId: OWNER })).toEqual([]);
+        await admin.update(professionals).set({ isActive: false }).where(eq(professionals.id, ana));
+        expect((await team()).map(({ name }: { name: string }) => name)).toEqual(['Beatriz Luna']);
+    });
+
+    it('en un turno compartido cada una ve solo sus precios', async () => {
+        const { id, items } = await create({ items: [item(ana, { serviceId: color }), item(bea)] });
+        expect(items.map((i: { price: number }) => i.price)).toEqual([40000, 15000]);
+        const [listed] = (await day(beatriz)).body;
+        const { body } = await request('GET', `/${id}`, undefined, beatriz);
+        for (const seen of [listed, body]) {
+            expect(seen.items[0]).toMatchObject({ serviceName: 'Color', professionalName: 'Ana Ríos' });
+            expect(seen.items[0]).not.toHaveProperty('price');
+            expect(seen.items[1].price).toBe(15000);
+        }
+    });
+
+    it('desactivada ve sus turnos sin teléfono', async () => {
+        const { id } = await create({ items: [item(bea)] });
+        const inactive = { ...beatriz, isDeactivated: true };
+        for (const { client } of [(await day(inactive)).body[0], (await request('GET', `/${id}`, undefined, inactive)).body]) {
+            expect(client).toEqual({ id: juli, name: 'Julieta Sosa', phone: null });
+        }
+        expect(await post({ items: [item(bea)] }, inactive)).toEqual(forbidden('professional_inactive'));
+    });
+
+    it('con el plan vencido se consulta, pero no se guarda', async () => {
+        await create();
+        const expired = { access: { readOnly: true } as Ctx['access'] };
+        expect((await day(expired)).body).toHaveLength(1);
+        expect(await post({ startAt: at('15:00') }, expired)).toEqual(forbidden('read_only'));
+    });
+
+    it('sin sesión, 401', async () => {
+        const server = createApp().listen(0);
+        const res = await fetch(`http://localhost:${(server.address() as AddressInfo).port}/appointments`);
+        server.close();
+        expect(res.status).toBe(401);
     });
 });
