@@ -15,11 +15,11 @@ export const STATUS_LABELS: Record<AppointmentStatus, string> = {
 
 export const PHOTO_LABELS: Record<PhotoKind, string> = { before: 'Antes', after: 'Después', other: 'Otra' }
 
-/** Cómo se ve en la agenda. */
+/** Cómo se ve en la agenda: con el color del negocio, lleno si ya se hizo y en el borde si está confirmado. */
 export const STATUS_LOOKS: Record<AppointmentStatus, string> = {
   pending: 'border-dashed border-gray bg-white',
-  confirmed: 'border-[#b8b8b8] bg-[#ededed]',
-  completed: 'border-line bg-white text-gray',
+  confirmed: 'border-2 border-brand-edge bg-[#ededed]',
+  completed: 'border-brand-edge bg-brand text-on-brand',
   cancelled: 'border-line bg-white text-gray',
   absent: 'border-line bg-white text-gray',
 }
