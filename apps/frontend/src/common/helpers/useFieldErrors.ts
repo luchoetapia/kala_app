@@ -19,7 +19,9 @@ export function useFieldErrors(messages: Record<string, string>) {
     formProps: {
       ref: formRef,
       onChange({ target }: FormEvent<HTMLFormElement>) {
-        if (target instanceof HTMLInputElement) setInvalid(invalid.filter((field) => field !== target.name))
+        if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement) {
+          setInvalid(invalid.filter((field) => field !== target.name))
+        }
       },
     },
   }

@@ -37,6 +37,10 @@ const DATE_STYLES = {
   day: { weekday: 'long', day: 'numeric' },
   /** martes 5 de enero */
   long: { weekday: 'long', day: 'numeric', month: 'long' },
+  /** 5 de enero */
+  yearless: { day: 'numeric', month: 'long' },
+  /** enero */
+  month: { month: 'long' },
   /** 05/01/2027 */
   numeric: { day: '2-digit', month: '2-digit', year: 'numeric' },
 } satisfies Record<string, Intl.DateTimeFormatOptions>

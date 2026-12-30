@@ -22,8 +22,13 @@ export function assertOwner({ role }: { role: Role }) {
     if (role !== 'owner') throw new AccessError('owner_only');
 }
 
-export function assertWritable({ access, isDeactivated }: WithAccess & { isDeactivated?: boolean }) {
+/** Para consultas que una profesional desactivada ya no puede hacer, como los datos de los clientes. */
+export function assertActive({ isDeactivated }: { isDeactivated?: boolean }) {
     if (isDeactivated) throw new AccessError('professional_inactive');
+}
+
+export function assertWritable({ access, isDeactivated }: WithAccess & { isDeactivated?: boolean }) {
+    assertActive({ isDeactivated });
     if (access.readOnly) throw new AccessError('read_only');
 }
 

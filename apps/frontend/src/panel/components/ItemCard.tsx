@@ -12,7 +12,7 @@ type Props = {
   onOpen: () => void
   /** Sin esto no se muestra el lápiz. */
   onEdit?: () => void
-  children: ReactNode
+  children?: ReactNode
   /** Solo para ordenar lo de adentro. */
   className?: string
 }

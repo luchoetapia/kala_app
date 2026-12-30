@@ -50,6 +50,7 @@ const NOTICES: Record<string, Notice> = {
   already_has_user: { level: 'warning', message: 'Este profesional ya tiene un usuario.' },
   user_taken: { level: 'warning', message: 'Ese usuario ya es de otro profesional.' },
   already_invited: { level: 'warning', message: 'Ese email ya tiene una invitación pendiente para otro profesional.' },
+  field_in_use: { level: 'warning', message: 'Ya hay clientes con ese dato. Podés desactivar el campo, pero no borrarlo ni quitar lo elegido.' },
   feature_not_available: { level: 'info', message: 'Tu plan no incluye esta herramienta.' },
 }
 
