@@ -15,6 +15,7 @@ import { professionals, professionalSchedules, timeOff } from '../src/db/schema/
 import { services } from '../src/db/schema/services.js';
 import { withBusiness } from '../src/db/withBusiness.js';
 import { appointmentsRouter } from '../src/routes/appointments.js';
+import { clientsRouter } from '../src/routes/clients.js';
 import { requestAs } from './requestAs.js';
 
 const adminPool = new Pool({ connectionString: inject('testAdminUrl') });
@@ -252,6 +253,20 @@ describe('choques con la agenda', () => {
         );
         // Ana y después Bea, o al revés: esos dos entran a la vez.
         expect(results.map((r) => r.status).sort()).toEqual([201, 201, 409, 409, 409, 409]);
+    });
+
+    it('borrar al cliente mientras se lo agenda: gana uno solo', async () => {
+        for (let hour = 10; hour < 20; hour++) {
+            const id = crypto.randomUUID();
+            await admin.insert(clients).values({
+                businessId: A, id, name: 'Zoe Paz', customValues: {}, acceptsReminders: false, isArchived: false,
+            });
+            const [booked, deleted] = await Promise.all([
+                post({ clientId: id, startAt: at(`${hour}:00`) }),
+                requestAs({ businessId: A }, clientsRouter, 'DELETE', `/${id}`),
+            ]);
+            expect([[201, 409], [409, 204]]).toContainEqual([booked.status, deleted.status]);
+        }
     });
 
     it.each([
