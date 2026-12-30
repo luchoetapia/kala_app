@@ -86,7 +86,7 @@ function Team() {
   }
 
   return (
-    <div className="flex max-w-[1200px] flex-col gap-7">
+    <div className="flex flex-col gap-7">
       <title>{`Profesionales · ${business.name}`}</title>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-1.5">
