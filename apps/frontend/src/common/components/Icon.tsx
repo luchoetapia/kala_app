@@ -41,6 +41,21 @@ const icons = {
   plus: <path d="M12 5v14M5 12h14" />,
   trash: <path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13" />,
   exclamation: <path d="M12 5v8M12 18.5v.01" />,
+  chat: <path d="M4 20l1.3-4.2A8 8 0 1 1 8.5 19z" />,
+  mail: (
+    <>
+      <rect x="4" y="5.5" width="16" height="13" rx="1.5" />
+      <path d="M4.5 7l7.5 6 7.5-6" />
+    </>
+  ),
+  copy: (
+    <>
+      <rect x="8.5" y="8.5" width="11" height="11" rx="1.5" />
+      <path d="M5 15.5A1 1 0 0 1 4.5 14.6V6A1.5 1.5 0 0 1 6 4.5h8.6a1 1 0 0 1 .9.5" />
+    </>
+  ),
+  arrowUp: <path d="M12 19V5.5M6 11l6-6 6 6" />,
+  arrowDown: <path d="M12 5v13.5M6 13l6 6 6-6" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
   chevronLeft: <path d="M14.5 6l-6 6 6 6" />,
   chevronRight: <path d="M9.5 6l6 6-6 6" />,

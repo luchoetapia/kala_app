@@ -11,6 +11,8 @@ const variants = {
   outline: 'border border-current not-disabled:hover:bg-hover not-disabled:hover:text-on-hover',
   subtle: 'border border-divider not-disabled:hover:bg-hover not-disabled:hover:text-on-hover',
   ghost: 'not-disabled:hover:bg-hover not-disabled:hover:text-on-hover',
+  /** Para borrar algo sin vuelta atrás. */
+  danger: 'border border-danger bg-danger text-white not-disabled:hover:bg-danger/85',
   text: 'underline underline-offset-4 not-disabled:hover:decoration-2',
 }
 
