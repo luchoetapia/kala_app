@@ -7,6 +7,9 @@ import { normalizePhone } from './phone.js';
 // Febrero con 29: el cumpleaños no lleva año.
 const DAYS_IN_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
+/** El último día de ese mes; sin mes, 31. */
+export const lastDayOf = (month: number | null) => (month ? DAYS_IN_MONTH[month - 1]! : 31);
+
 // Sin valores por defecto: al editar, un campo ausente no tiene que pisar lo guardado.
 export const clientSchema = z
     .object({
@@ -26,7 +29,7 @@ export const clientSchema = z
     })
     .refine(
         ({ birthDay, birthMonth }) =>
-            birthDay === null || birthMonth === null ? birthDay === birthMonth : birthDay <= DAYS_IN_MONTH[birthMonth - 1]!,
+            birthDay === null || birthMonth === null ? birthDay === birthMonth : birthDay <= lastDayOf(birthMonth),
         { path: ['birthDay'] },
     );
 export type ClientValues = z.infer<typeof clientSchema>;

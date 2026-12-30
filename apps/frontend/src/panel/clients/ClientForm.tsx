@@ -1,4 +1,4 @@
-import { type Client, clientSchema, customValuesSchema, formatPhone } from '@kala_app/shared'
+import { type Client, clientSchema, customValuesSchema, formatPhone, lastDayOf } from '@kala_app/shared'
 import { useState } from 'react'
 import { Alert } from '../../common/components/Alert.tsx'
 import { Button } from '../../common/components/Button.tsx'
@@ -56,6 +56,8 @@ function Fields({ client, customFields, onClose }: Props & { customFields: Custo
   const withReminders = usePanel().active.access.features.includes('whatsapp_reminders')
   const { create, update } = useSaveClient()
   const [phone, setPhone] = useState(client?.phone ? formatPhone(client.phone) : '')
+  const [birthDay, setBirthDay] = useState(`${client?.birthDay ?? ''}`)
+  const [birthMonth, setBirthMonth] = useState(`${client?.birthMonth ?? ''}`)
   const [choices, setChoices] = useState<Record<string, Choice>>(() => (client?.customValues ?? {}) as Record<string, Choice>)
   const { error, showErrors, formProps } = useFieldErrors({
     ...MESSAGES,
@@ -63,13 +65,25 @@ function Fields({ client, customFields, onClose }: Props & { customFields: Custo
   })
   const samePhone = useSamePhone(useDebounced(phone), client?.id)
 
+  /** No deja escribir un día que ese mes no tiene. */
+  function changeDay(text: string) {
+    if (/^\d{0,2}$/.test(text) && text !== '00' && Number(text) <= lastDayOf(Number(birthMonth))) setBirthDay(text)
+  }
+
+  /** Si el día no entra en el mes nuevo, queda en el último. */
+  function changeMonth(month: string) {
+    setBirthMonth(month)
+    const last = lastDayOf(Number(month))
+    if (Number(birthDay) > last) setBirthDay(`${last}`)
+  }
+
   const { sending, onSubmit } = useSubmit(async (fields) => {
     const values = clientSchema.safeParse({
       name: fields.name,
       phone: phone.trim() || null,
       email: fields.email.trim() || null,
-      birthDay: fields.birthDay.trim() ? Number(fields.birthDay) : null,
-      birthMonth: fields.birthMonth ? Number(fields.birthMonth) : null,
+      birthDay: birthDay ? Number(birthDay) : null,
+      birthMonth: birthMonth ? Number(birthMonth) : null,
       notes: fields.notes.trim() || null,
       // Sin recordatorios en el plan no se pregunta: queda como estaba.
       acceptsReminders: withReminders ? 'acceptsReminders' in fields : (client?.acceptsReminders ?? false),
@@ -152,7 +166,8 @@ function Fields({ client, customFields, onClose }: Props & { customFields: Custo
             <Input
               label="Día"
               name="birthDay"
-              defaultValue={client?.birthDay ?? ''}
+              value={birthDay}
+              onChange={(event) => changeDay(event.target.value)}
               inputMode="numeric"
               maxLength={2}
               autoComplete="off"
@@ -161,7 +176,8 @@ function Fields({ client, customFields, onClose }: Props & { customFields: Custo
             <Select
               label="Mes"
               name="birthMonth"
-              defaultValue={client?.birthMonth ?? ''}
+              value={birthMonth}
+              onChange={(event) => changeMonth(event.target.value)}
               options={[{ value: '', label: 'Elegí el mes' }, ...MONTHS]}
             />
           </div>
