@@ -1,0 +1,85 @@
+import { APPOINTMENT_SOURCES, APPOINTMENT_STATUSES } from '@kala_app/shared';
+import { sql } from 'drizzle-orm';
+import { check, foreignKey, index, pgPolicy, pgTable, primaryKey, text, uuid } from 'drizzle-orm/pg-core';
+
+import { createdAt, instant, kalaApp, money, ownBusiness } from '../columns.js';
+import { businesses, users } from './auth.js';
+import { clients } from './clients.js';
+import { professionals } from './professional.js';
+import { services } from './services.js';
+
+export const appointments = pgTable(
+    'appointments',
+    {
+        businessId: text('business_id')
+            .notNull()
+            .references(() => businesses.id, { onDelete: 'cascade' }),
+        id: uuid('id').notNull(),
+        clientId: uuid('client_id'),
+        // El inicio y el fin salen de sus servicios: se guardan para consultar la agenda rápido.
+        startAt: instant('start_at').notNull(),
+        endAt: instant('end_at').notNull(),
+        status: text('status', { enum: APPOINTMENT_STATUSES }).notNull(),
+        source: text('source', { enum: APPOINTMENT_SOURCES }).notNull(),
+        notes: text('notes'),
+        createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
+        createdAt,
+    },
+    (t) => [
+        primaryKey({ columns: [t.businessId, t.id] }),
+        foreignKey({
+            name: 'appointments_client_fk',
+            columns: [t.businessId, t.clientId],
+            foreignColumns: [clients.businessId, clients.id],
+        }),
+        index('appointments_business_id_start_at_idx').on(t.businessId, t.startAt),
+        index('appointments_business_id_client_id_idx').on(t.businessId, t.clientId),
+        check('appointments_dates_check', sql`${t.endAt} > ${t.startAt}`),
+        check('appointments_status_check', sql`${t.status} in ('pending', 'confirmed', 'completed', 'cancelled', 'absent')`),
+        check('appointments_source_check', sql`${t.source} in ('panel', 'online', 'ai', 'walk_in')`),
+        // Solo quien se atiende sin turno previo puede quedar sin registrar.
+        check('appointments_client_check', sql`${t.clientId} is not null or ${t.source} = 'walk_in'`),
+        pgPolicy('appointments_own_business', { to: kalaApp, using: ownBusiness, withCheck: ownBusiness }),
+    ],
+);
+
+export const appointmentItems = pgTable(
+    'appointment_items',
+    {
+        businessId: text('business_id')
+            .notNull()
+            .references(() => businesses.id, { onDelete: 'cascade' }),
+        id: uuid('id').notNull(),
+        appointmentId: uuid('appointment_id').notNull(),
+        serviceId: uuid('service_id').notNull(),
+        professionalId: uuid('professional_id').notNull(),
+        startAt: instant('start_at').notNull(),
+        endAt: instant('end_at').notNull(),
+        // Se copia al agendar: un cambio en la lista no altera turnos ya cargados. null es "a presupuestar".
+        price: money('price'),
+        createdAt,
+    },
+    (t) => [
+        primaryKey({ columns: [t.businessId, t.id] }),
+        foreignKey({
+            name: 'appointment_items_appointment_fk',
+            columns: [t.businessId, t.appointmentId],
+            foreignColumns: [appointments.businessId, appointments.id],
+        }).onDelete('cascade'),
+        foreignKey({
+            name: 'appointment_items_service_fk',
+            columns: [t.businessId, t.serviceId],
+            foreignColumns: [services.businessId, services.id],
+        }),
+        foreignKey({
+            name: 'appointment_items_professional_fk',
+            columns: [t.businessId, t.professionalId],
+            foreignColumns: [professionals.businessId, professionals.id],
+        }),
+        index('appointment_items_business_id_professional_id_start_at_idx').on(t.businessId, t.professionalId, t.startAt),
+        index('appointment_items_business_id_appointment_id_idx').on(t.businessId, t.appointmentId),
+        check('appointment_items_dates_check', sql`${t.endAt} > ${t.startAt}`),
+        check('appointment_items_price_check', sql`${t.price} >= 0`),
+        pgPolicy('appointment_items_own_business', { to: kalaApp, using: ownBusiness, withCheck: ownBusiness }),
+    ],
+);

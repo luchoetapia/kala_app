@@ -92,6 +92,13 @@
       "when": 1798591681784,
       "tag": "0012_clients",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798661754852,
+      "tag": "0013_appointments",
+      "breakpoints": true
     }
   ]
 }
