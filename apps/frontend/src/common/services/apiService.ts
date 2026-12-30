@@ -57,6 +57,7 @@ const NOTICES: Record<string, Notice> = {
   professional_unavailable: { level: 'warning', message: 'Ese profesional está inactivo o ya no existe.' },
   appointment_closed: { level: 'warning', message: 'Este turno ya está cerrado. Para editarlo, primero volvé a confirmarlo.' },
   invalid_status_change: { level: 'warning', message: 'El turno cambió de estado. Actualizá la página e intentá de nuevo.' },
+  too_many_photos: { level: 'warning', message: 'Cada turno admite hasta 20 fotos.' },
   not_your_appointment: { level: 'warning', message: 'Solo podés modificar tus propios turnos.' },
   needs_confirmation: { level: 'warning', message: 'Ese horario no está libre.' },
   feature_not_available: { level: 'info', message: 'Tu plan no incluye esta herramienta.' },

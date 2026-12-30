@@ -15,7 +15,7 @@ import { ClientForm } from '../clients/ClientForm.tsx'
 import { useSaveClient } from '../clients/useClients.ts'
 import { LoadState } from '../components/LoadState.tsx'
 import { type Service, useAllServices } from '../services/useServices.ts'
-import { useToday } from '../useNow.ts'
+import { useNow } from '../useNow.ts'
 import { usePanel } from '../usePanel.ts'
 import { timesLabel } from './appointmentLabels.ts'
 import { ClientPicker, type PickedClient } from './ClientPicker.tsx'
@@ -29,6 +29,8 @@ type Props = {
   appointment?: Appointment
   /** Al guardarlo vuelve a quedar confirmado: es uno cancelado o al que no vinieron. */
   recover?: boolean
+  /** Atender a alguien sin turno: empieza ahora, y el cliente es opcional. */
+  walkIn?: boolean
   /** Con lo que arranca uno nuevo. */
   start: { day: string; time?: string; professionalId?: string }
   team: Member[]
@@ -43,7 +45,7 @@ export function AppointmentForm(props: Props) {
   const isUsed = (id: string) => props.appointment?.items.some(({ serviceId }) => serviceId === id)
   // Uno viejo puede tener un servicio que ya no está activo.
   const available = services?.filter(({ id, isActive }) => isActive || isUsed(id))
-  const title = props.recover ? 'Recuperar turno' : props.appointment ? 'Editar turno' : 'Nuevo turno'
+  const title = props.walkIn ? 'Atender ahora' : props.recover ? 'Recuperar turno' : props.appointment ? 'Editar turno' : 'Nuevo turno'
 
   if (available?.length) return <Form {...props} title={title} services={available} />
   return (
@@ -70,11 +72,12 @@ export function AppointmentForm(props: Props) {
   )
 }
 
-function Form({ appointment, recover, start, team, onSaved, onClose, title, services }: Props & { title: string; services: Service[] }) {
+function Form({ appointment, recover, walkIn, start, team, onSaved, onClose, title, services }: Props & { title: string; services: Service[] }) {
   const { timezone, role } = usePanel().business
-  const today = useToday()
+  const now = useNow()
+  const today = dayOf(now, timezone)
   const saveClient = useSaveClient()
-  const { create, update, changeStatus } = useSaveAppointment()
+  const { create, startWalkIn, update, changeStatus } = useSaveAppointment()
   const formRef = useRef<HTMLFormElement>(null)
 
   // Si atiende una sola persona, no hace falta elegirla.
@@ -95,7 +98,7 @@ function Form({ appointment, recover, start, team, onSaved, onClose, title, serv
   const [newClientName, setNewClientName] = useState<string | null>(null)
   const [conflicts, setConflicts] = useState<Conflict[] | null>(null)
 
-  const startAt = toInstant(day, time, timezone)
+  const startAt = walkIn ? now : toInstant(day, time, timezone)
   const hasTime = !Number.isNaN(startAt.getTime())
   const chained = chainItems(startAt, rows.map(({ minutes }) => ({ durationMinutes: Number(minutes) || NaN })))
   const timesOf = (from: Date, to: Date) =>
@@ -111,7 +114,7 @@ function Form({ appointment, recover, start, team, onSaved, onClose, title, serv
   }
 
   // Una atención sin turno previo puede no tener cliente.
-  const needsClient = !client && !(appointment && !appointment.client)
+  const needsClient = !client && !walkIn && !(appointment && !appointment.client)
   const phoneError = !!client && !client.id && !!client.phone.trim() && normalizePhone(client.phone) === null
   const isValid =
     !needsClient &&
@@ -146,7 +149,10 @@ function Form({ appointment, recover, start, team, onSaved, onClose, title, serv
     }))
 
     try {
-      if (appointment) {
+      if (walkIn) {
+        const message = client ? `Empezaste a atender a ${client.name}.` : 'Empezaste la atención.'
+        await startWalkIn({ clientId: clientId ?? null, items, confirm }, message)
+      } else if (appointment) {
         const isMoved = day !== saved.day || time !== saved.time
         const { id, status } = appointment
         const willConfirm = isConfirmed && status === 'pending'
@@ -175,7 +181,7 @@ function Form({ appointment, recover, start, team, onSaved, onClose, title, serv
       if (!found) throw error
       return setConflicts(found)
     }
-    onSaved(day)
+    onSaved(walkIn ? today : day)
   }
 
   const { sending, onSubmit } = useSubmit(async () => {
@@ -186,31 +192,39 @@ function Form({ appointment, recover, start, team, onSaved, onClose, title, serv
 
   return (
     <>
-      <Modal title={title} size="lg" onClose={onClose}>
+      <Modal
+        title={title}
+        subtitle={walkIn ? `Empieza a las ${formatTime(now, timezone)}` : undefined}
+        size="lg"
+        onClose={onClose}
+      >
         <form ref={formRef} onSubmit={onSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
           <ModalBody>
             <ClientPicker
               client={client}
+              optional={walkIn}
               onChange={setClient}
               onCreate={setNewClientName}
               showErrors={showErrors && needsClient}
               phoneError={showErrors && phoneError}
             />
-            <div className="grid grid-cols-[3fr_2fr] gap-3 sm:grid-cols-2">
-              <DateInput
-                label="Día"
-                today={today}
-                value={day}
-                onChange={setDay}
-                error={showErrors && Number.isNaN(Date.parse(day)) ? 'Poné una fecha, como 5/1.' : undefined}
-              />
-              <TimeInput
-                label="Hora"
-                value={time}
-                onChange={setTime}
-                error={showErrors && Number.isNaN(toInstant('2027-01-01', time, timezone).getTime()) ? 'Poné a qué hora empieza.' : undefined}
-              />
-            </div>
+            {!walkIn && (
+              <div className="grid grid-cols-[3fr_2fr] gap-3 sm:grid-cols-2">
+                <DateInput
+                  label="Día"
+                  today={today}
+                  value={day}
+                  onChange={setDay}
+                  error={showErrors && Number.isNaN(Date.parse(day)) ? 'Poné una fecha, como 5/1.' : undefined}
+                />
+                <TimeInput
+                  label="Hora"
+                  value={time}
+                  onChange={setTime}
+                  error={showErrors && Number.isNaN(toInstant('2027-01-01', time, timezone).getTime()) ? 'Poné a qué hora empieza.' : undefined}
+                />
+              </div>
+            )}
             {rows.map((row, i) => (
               <ItemFields
                 key={row.key}
@@ -224,33 +238,37 @@ function Form({ appointment, recover, start, team, onSaved, onClose, title, serv
                 showErrors={showErrors}
               />
             ))}
-            <Button
-              variant="subtle"
-              size="sm"
-              disabled={rows.length >= 20}
-              onClick={() => setRows([...rows, newRow(rows.at(-1)!.professionalId)])}
-              className="gap-2 self-start"
-            >
-              <Icon name="plus" className="size-5" />
-              Agregar otro servicio
-            </Button>
-            <Input
-              label="Notas"
-              optional
-              multiline="grow"
-              maxLength={2000}
-              value={notes}
-              onChange={(event) => setNotes(event.target.value)}
-            />
-            {(!appointment || appointment.status === 'pending') && (
-              <Checkbox
-                boxed
-                checked={isConfirmed}
-                onChange={(event) => setIsConfirmed(event.target.checked)}
-                description="Si no, queda sin confirmar. En los dos casos ocupa el horario."
-              >
-                Ya está confirmado
-              </Checkbox>
+            {!walkIn && (
+              <>
+                <Button
+                  variant="subtle"
+                  size="sm"
+                  disabled={rows.length >= 20}
+                  onClick={() => setRows([...rows, newRow(rows.at(-1)!.professionalId)])}
+                  className="gap-2 self-start"
+                >
+                  <Icon name="plus" className="size-5" />
+                  Agregar otro servicio
+                </Button>
+                <Input
+                  label="Notas"
+                  optional
+                  multiline="grow"
+                  maxLength={2000}
+                  value={notes}
+                  onChange={(event) => setNotes(event.target.value)}
+                />
+                {(!appointment || appointment.status === 'pending') && (
+                  <Checkbox
+                    boxed
+                    checked={isConfirmed}
+                    onChange={(event) => setIsConfirmed(event.target.checked)}
+                    description="Si no, queda sin confirmar. En los dos casos ocupa el horario."
+                  >
+                    Ya está confirmado
+                  </Checkbox>
+                )}
+              </>
             )}
           </ModalBody>
           <ModalFooter>
@@ -263,7 +281,7 @@ function Form({ appointment, recover, start, team, onSaved, onClose, title, serv
               Cancelar
             </Button>
             <Button type="submit" disabled={sending}>
-              {sending ? 'Guardando…' : recover ? 'Recuperar turno' : appointment ? 'Guardar cambios' : 'Agendar turno'}
+              {sending ? 'Guardando…' : walkIn ? 'Empezar' : recover ? 'Recuperar turno' : appointment ? 'Guardar cambios' : 'Agendar turno'}
             </Button>
           </ModalFooter>
         </form>
@@ -283,7 +301,8 @@ function Form({ appointment, recover, start, team, onSaved, onClose, title, serv
           team={team}
           items={appointment?.items}
           text="Si ya lo tenías en cuenta, podés seguir igual."
-          action={recover ? 'Recuperar igual' : appointment ? 'Guardar igual' : 'Agendar igual'}
+          backLabel={walkIn ? 'Volver' : undefined}
+          action={walkIn ? 'Empezar igual' : recover ? 'Recuperar igual' : appointment ? 'Guardar igual' : 'Agendar igual'}
           onConfirm={() => save(true)}
           onChangeTime={() => setConflicts(null)}
           onClose={() => setConflicts(null)}

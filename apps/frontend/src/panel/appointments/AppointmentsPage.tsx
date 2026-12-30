@@ -25,7 +25,7 @@ const MODES = [
 
 type Open =
   | { view: 'detail'; appointment: Appointment }
-  | { view: 'form'; appointment?: Appointment; recover?: boolean; time?: string; professionalId?: string }
+  | { view: 'form'; appointment?: Appointment; recover?: boolean; walkIn?: boolean; time?: string; professionalId?: string }
   | { view: 'cancelled' }
 
 export function AppointmentsPage() {
@@ -73,9 +73,18 @@ export function AppointmentsPage() {
           Turnos
         </Heading>
         {canEdit && (
-          <Button onClick={() => setOpen({ view: 'form', professionalId: filtered })} className="max-sm:w-full">
-            Nuevo turno
-          </Button>
+          <div className="flex flex-wrap gap-3 max-sm:w-full">
+            <Button
+              variant="subtle"
+              onClick={() => setOpen({ view: 'form', walkIn: true, professionalId: filtered })}
+              className="max-sm:flex-1 max-sm:px-3!"
+            >
+              Atender ahora
+            </Button>
+            <Button onClick={() => setOpen({ view: 'form', professionalId: filtered })} className="max-sm:flex-1 max-sm:px-3!">
+              Nuevo turno
+            </Button>
+          </div>
         )}
       </div>
 
@@ -221,6 +230,7 @@ export function AppointmentsPage() {
         <AppointmentForm
           appointment={open.appointment}
           recover={open.recover}
+          walkIn={open.walkIn}
           start={{ day, time: open.time, professionalId: open.professionalId }}
           team={team ?? []}
           onSaved={(savedDay) => {

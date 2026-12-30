@@ -10,6 +10,7 @@ type Props = FieldProps & {
   end?: string
   /** Para un texto de varios renglones. `grow` arranca en uno y crece al escribir. */
   multiline?: boolean | 'grow'
+  rows?: number
 } & Omit<ComponentProps<'input'>, 'id' | 'className'>
 
 /** Con `type="password"` suma el botón para ver lo escrito. */

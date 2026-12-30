@@ -1,4 +1,4 @@
-import type { AppointmentStatus } from '@kala_app/shared'
+import type { AppointmentStatus, PhotoKind } from '@kala_app/shared'
 import { formatDay } from '../../common/helpers/calendar.ts'
 import { formatDate, formatList, formatTime } from '../../common/helpers/format.ts'
 import { timeOffDates } from '../professionals/timeOffLabel.ts'
@@ -12,6 +12,8 @@ export const STATUS_LABELS: Record<AppointmentStatus, string> = {
   cancelled: 'Cancelado',
   absent: 'No vino',
 }
+
+export const PHOTO_LABELS: Record<PhotoKind, string> = { before: 'Antes', after: 'Después', other: 'Otra' }
 
 /** Cómo se ve en la agenda. */
 export const STATUS_LOOKS: Record<AppointmentStatus, string> = {

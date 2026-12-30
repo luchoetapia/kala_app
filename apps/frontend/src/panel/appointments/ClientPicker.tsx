@@ -18,6 +18,7 @@ const phoneLabel = (phone: string | null) => (phone ? formatPhone(phone) : 'Sin 
 
 type Props = {
   client: PickedClient | null
+  optional?: boolean
   onChange: (client: PickedClient | null) => void
   /** Abre la ficha completa de uno nuevo, con lo que se había escrito. */
   onCreate: (name: string) => void
@@ -26,7 +27,7 @@ type Props = {
   phoneError: boolean
 }
 
-export function ClientPicker({ client, onChange, onCreate, showErrors, phoneError }: Props) {
+export function ClientPicker({ client, optional, onChange, onCreate, showErrors, phoneError }: Props) {
   const [text, setText] = useState('')
   const name = text.trim()
   const { data } = useClientSearch(useDebounced(name, 200))
@@ -40,6 +41,7 @@ export function ClientPicker({ client, onChange, onCreate, showErrors, phoneErro
       <div className="flex items-start gap-2.5">
         <Combobox
           label="Cliente"
+          optional={optional}
           value={text}
           onChange={setText}
           options={found ? [...options, { value: CREATE, label: `Crear a ${name}`, start: <Icon name="plus" className="size-5" /> }] : []}

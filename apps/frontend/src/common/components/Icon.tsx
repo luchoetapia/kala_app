@@ -40,6 +40,12 @@ const icons = {
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   plus: <path d="M12 5v14M5 12h14" />,
   trash: <path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13" />,
+  camera: (
+    <>
+      <path d="M4 8h3.5L9 5.5h6L16.5 8H20v11H4z" />
+      <circle cx="12" cy="13" r="3" />
+    </>
+  ),
   exclamation: <path d="M12 5v8M12 18.5v.01" />,
   chat: <path d="M4 20l1.3-4.2A8 8 0 1 1 8.5 19z" />,
   mail: (

@@ -18,10 +18,12 @@ type Props = {
   action: string
   onConfirm: () => Promise<unknown>
   onChangeTime: () => void
+  /** Atender ahora no tiene otro horario: solo se puede volver. */
+  backLabel?: string
   onClose: () => void
 }
 
-export function ConflictsModal({ conflicts, subtitle, team, items = [], text, action, onConfirm, onChangeTime, onClose }: Props) {
+export function ConflictsModal({ conflicts, subtitle, team, items = [], text, action, onConfirm, onChangeTime, backLabel = 'Cambiar el horario', onClose }: Props) {
   const { timezone } = usePanel().business
   const { sending, onSubmit } = useSubmit(onConfirm)
 
@@ -55,7 +57,7 @@ export function ConflictsModal({ conflicts, subtitle, team, items = [], text, ac
             {sending ? 'Guardando…' : action}
           </Button>
         </form>
-        <Button onClick={onChangeTime}>Cambiar el horario</Button>
+        <Button onClick={onChangeTime}>{backLabel}</Button>
       </ModalFooter>
     </Modal>
   )

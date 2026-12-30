@@ -1,6 +1,6 @@
 import type { AppointmentStatus } from '@kala_app/shared'
 import { formatPhone } from '@kala_app/shared'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { Badge } from '../../common/components/Badge.tsx'
 import { Button } from '../../common/components/Button.tsx'
 import { Heading } from '../../common/components/Heading.tsx'
@@ -10,9 +10,11 @@ import { useSubmit } from '../../common/helpers/useSubmit.ts'
 import { ContactMenu } from '../clients/ContactMenu.tsx'
 import { useNow } from '../useNow.ts'
 import { usePanel } from '../usePanel.ts'
-import { clientName, originLabel, STATUS_LABELS, whenLabel } from './appointmentLabels.ts'
+import { clientName, originLabel, PHOTO_LABELS, servicesLabel, STATUS_LABELS, whenLabel } from './appointmentLabels.ts'
+import { CompletionForm } from './CompletionForm.tsx'
 import { ConflictsModal } from './ConflictsModal.tsx'
-import { type Appointment, type Conflict, conflictsOf, type Member, useAppointment, useSaveAppointment } from './useAppointments.ts'
+import { PhotoThumb } from './PhotoThumb.tsx'
+import { type Appointment, type Conflict, conflictsOf, type Member, useAppointment, useSaveAppointment, type Work } from './useAppointments.ts'
 
 type Props = {
   appointment: Appointment
@@ -28,17 +30,24 @@ export function AppointmentDetail({ appointment: listed, team, onClose, onEdit }
   const { data: appointment = listed } = useAppointment(listed)
   const { changeStatus } = useSaveAppointment()
   const [cancelling, setCancelling] = useState(false)
+  const [completing, setCompleting] = useState(false)
   const [conflicts, setConflicts] = useState<Conflict[] | null>(null)
-  const { id, status, items, client, notes } = appointment
+  const { id, status, items, client, notes, works } = appointment
   const name = clientName(appointment)
 
   // Los precios ajenos no vienen.
   const isShared = items.some(({ price }) => price === undefined)
   const canEdit = onEdit && !isShared
   const isOpen = status === 'pending' || status === 'confirmed'
+  const isDone = status === 'completed'
   const isRecoverable = status === 'cancelled' || status === 'absent'
   const hasStarted = Date.parse(appointment.startAt) <= now.getTime()
   const total = items.reduce((sum, { price }) => sum + (price ?? 0), 0)
+
+  const workTitle = ({ itemIds }: Work) =>
+    items.length > 1 && itemIds.length
+      ? `Trabajo: ${servicesLabel(items.filter((item) => itemIds.includes(item.id)).map((item) => item.serviceName))}`
+      : 'Trabajo'
 
   async function change(next: AppointmentStatus, message: string) {
     await changeStatus(id, next, message)
@@ -56,6 +65,7 @@ export function AppointmentDetail({ appointment: listed, team, onClose, onEdit }
   }
   const absence = useSubmit(() => change('absent', `Marcaste que ${name} no vino.`))
   const confirmation = useSubmit(() => change('confirmed', `Confirmaste el turno de ${name}.`))
+  const reopening = useSubmit(() => change('confirmed', `Reabriste el turno de ${name}.`))
   const recovery = useSubmit(() => recover(false))
 
   if (cancelling) {
@@ -69,6 +79,7 @@ export function AppointmentDetail({ appointment: listed, team, onClose, onEdit }
       />
     )
   }
+  if (completing) return <CompletionForm appointment={appointment} onClose={onClose} onBack={() => setCompleting(false)} />
   if (conflicts) {
     return (
       <ConflictsModal
@@ -118,6 +129,8 @@ export function AppointmentDetail({ appointment: listed, team, onClose, onEdit }
             </li>
           )}
         </ul>
+        {isDone && !works && <p className="text-muted">Cargando el trabajo…</p>}
+        {isDone && works?.map((work) => <WorkSection key={work.id} work={work} title={workTitle(work)} />)}
         {client?.phone && (
           <div className="-my-2 flex flex-wrap items-center justify-between gap-x-5">
             <span className="text-muted">Teléfono</span>
@@ -134,7 +147,7 @@ export function AppointmentDetail({ appointment: listed, team, onClose, onEdit }
         {notes && (
           <section className="flex flex-col gap-1.5">
             <Heading as="h3" size="sm">
-              Notas
+              {isDone ? 'Notas del turno' : 'Notas'}
             </Heading>
             <p className="whitespace-pre-line wrap-anywhere text-muted">{notes}</p>
           </section>
@@ -157,14 +170,27 @@ export function AppointmentDetail({ appointment: listed, team, onClose, onEdit }
           </div>
         )}
       </ModalBody>
-      {canEdit && (isOpen || isRecoverable) && (
+      {canEdit && (
         <ModalFooter>
           {isOpen && (
-            <Button variant={status === 'pending' ? 'subtle' : 'primary'} onClick={() => onEdit(appointment)}>
+            <Button variant="subtle" onClick={() => onEdit(appointment)}>
               Editar
             </Button>
           )}
-          {status === 'pending' && (
+          {isDone && (
+            <form onSubmit={reopening.onSubmit}>
+              <Button type="submit" variant="subtle" disabled={reopening.sending}>
+                Reabrir turno
+              </Button>
+            </form>
+          )}
+          {(isDone || status === 'confirmed' || (isOpen && hasStarted)) && (
+            // Sin los trabajos guardados, completarlo los pisaría.
+            <Button disabled={!works} onClick={() => setCompleting(true)}>
+              {isDone ? 'Editar trabajo' : 'Completar'}
+            </Button>
+          )}
+          {status === 'pending' && !hasStarted && (
             <form onSubmit={confirmation.onSubmit}>
               <Button type="submit" disabled={confirmation.sending}>
                 Confirmar turno
@@ -181,6 +207,43 @@ export function AppointmentDetail({ appointment: listed, team, onClose, onEdit }
         </ModalFooter>
       )}
     </Modal>
+  )
+}
+
+function WorkSection({ work: { notes, photos }, title }: { work: Work; title: string }) {
+  const [enlarged, setEnlarged] = useState<Work['photos'][number] | null>(null)
+  let content: ReactNode = <p className="text-gray">Sin notas ni fotos.</p>
+  if (notes || photos.length) {
+    content = (
+      <>
+        {notes && <p className="whitespace-pre-line wrap-anywhere text-muted">{notes}</p>}
+        {photos.length > 0 && (
+          <ul className="flex flex-wrap gap-2.5">
+            {photos.map((photo) => (
+              <li key={photo.id}>
+                <PhotoThumb kind={photo.kind} url={photo.url} onOpen={() => setEnlarged(photo)} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </>
+    )
+  }
+
+  return (
+    <section className="flex flex-col gap-2.5">
+      <Heading as="h3" size="sm">
+        {title}
+      </Heading>
+      {content}
+      {enlarged?.url && (
+        <Modal title={PHOTO_LABELS[enlarged.kind]} size="lg" onClose={() => setEnlarged(null)}>
+          <div className="flex min-h-0 justify-center overflow-y-auto px-7 pb-7">
+            <img src={enlarged.url} alt={`Foto del trabajo: ${PHOTO_LABELS[enlarged.kind].toLowerCase()}`} className="rounded-xl object-contain" />
+          </div>
+        </Modal>
+      )}
+    </section>
   )
 }
 

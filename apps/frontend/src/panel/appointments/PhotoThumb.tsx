@@ -1,0 +1,24 @@
+import type { PhotoKind } from '@kala_app/shared'
+import { PHOTO_LABELS } from './appointmentLabels.ts'
+
+/** Una foto chica con su tipo; al tocarla se amplía. */
+export function PhotoThumb({ kind, url, onOpen }: { kind: PhotoKind; url: string | null; onOpen?: () => void }) {
+  const label = PHOTO_LABELS[kind]
+  const content = (
+    <>
+      {url ? (
+        <img src={url} alt="" className="size-full object-cover" />
+      ) : (
+        <span className="grid size-full place-items-center px-2 pb-6 text-center text-sm leading-tight text-gray">No se pudo cargar</span>
+      )}
+      <span className="absolute bottom-1.5 left-1.5 rounded-md bg-ink/80 px-1.5 text-sm font-semibold text-white">{label}</span>
+    </>
+  )
+  const look = 'relative block size-26 overflow-hidden rounded-xl border border-line bg-mist'
+  if (!url || !onOpen) return <span className={look}>{content}</span>
+  return (
+    <button type="button" aria-label={`Ampliar la foto: ${label.toLowerCase()}`} onClick={onOpen} className={`${look} cursor-pointer transition hover:ring-2 hover:ring-brand-edge motion-reduce:transition-none`}>
+      {content}
+    </button>
+  )
+}

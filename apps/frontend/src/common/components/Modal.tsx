@@ -42,7 +42,8 @@ export function Modal({ title, brand, subtitle, start, size = 'md', onClose, chi
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
-      onClose={onClose}
+      // En React, el cierre de otra ventana abierta desde adentro también llega acá.
+      onClose={(event) => event.target === event.currentTarget && onClose()}
       // El contenido ocupa toda la ventana: un clic en el propio dialog es un clic afuera.
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
       className={`surface-white m-auto max-h-[calc(100dvh-48px)] w-full ${sizes[size]} overflow-hidden rounded-[20px] transition duration-200 ease-out backdrop:bg-ink/50 open:flex motion-reduce:transition-none max-sm:mb-0 max-sm:max-w-none max-sm:rounded-b-none starting:open:translate-y-4 starting:open:opacity-0`}

@@ -1,15 +1,26 @@
-import type { AgendaConflict, AppointmentStatus, AppointmentView, CreateAppointment, TeamMember, UpdateAppointment } from '@kala_app/shared'
+import type {
+  AgendaConflict,
+  AppointmentStatus,
+  AppointmentView,
+  CompleteAppointment,
+  CreateAppointment,
+  TeamMember,
+  UpdateAppointment,
+  WalkIn,
+} from '@kala_app/shared'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { addDays } from '../../common/helpers/calendar.ts'
 import { toInstant } from '../../common/helpers/format.ts'
 import { ApiError, apiService } from '../../common/services/apiService.ts'
 import { usePanel } from '../usePanel.ts'
+import type { Photo } from './completion.ts'
 
 /** Como llega por JSON: las fechas son texto. */
 type Json<T> = T extends Date ? string : T extends object ? { [K in keyof T]: Json<T[K]> } : T
 
 export type Appointment = Json<AppointmentView>
 export type AppointmentItem = Appointment['items'][number]
+export type Work = NonNullable<Appointment['works']>[number]
 export type Member = Json<TeamMember>
 export type Conflict = Json<AgendaConflict>
 
@@ -68,6 +79,29 @@ export function useSaveAppointment() {
   return {
     create: (values: CreateAppointment, successMessage: string) =>
       save(apiService.post('/appointments', values, { successMessage, silent })),
+    startWalkIn: (values: WalkIn, successMessage: string) =>
+      save(apiService.post('/appointments/walk-in', values, { successMessage, silent })),
+    /**
+     * Completa el turno, o corrige uno ya completado, y después sube las fotos nuevas, agrupadas por un servicio de su
+     * trabajo. Devuelve cuántas fallaron: el turno ya quedó guardado.
+     */
+    async complete(id: string, values: CompleteAppointment, photosByItem: Map<string, Photo[]>) {
+      const { works = [] } = await apiService.put<Appointment>(`/appointments/${id}/completion`, values)
+      let failed = 0
+      for (const [itemId, photos] of photosByItem) {
+        const work = works.find(({ itemIds }) => itemIds.includes(itemId))!
+        for (const { blob, kind } of photos) {
+          if (!blob) continue
+          try {
+            await apiService.post(`/appointments/${id}/works/${work.id}/photos/${kind}`, blob, { silent: true, timeoutMs: 60_000 })
+          } catch {
+            failed++
+          }
+        }
+      }
+      await queryClient.invalidateQueries({ queryKey })
+      return failed
+    },
     update: (id: string, changes: UpdateAppointment, successMessage?: string) =>
       save(apiService.patch(`/appointments/${id}`, changes, { successMessage, silent })),
     changeStatus: (id: string, status: AppointmentStatus, successMessage: string, confirm = false) =>
