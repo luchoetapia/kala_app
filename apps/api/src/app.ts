@@ -8,6 +8,7 @@ import { requireBusiness } from './business/requireBusiness.js';
 import { env } from './env.js';
 import { handleErrors } from './handleErrors.js';
 import { businessRouter } from './routes/business.js';
+import { customFieldsRouter } from './routes/customFields.js';
 import { getMe } from './routes/me.js';
 import { professionalsRouter } from './routes/professionals.js';
 import { servicesRouter } from './routes/services.js';
@@ -30,6 +31,7 @@ export function createApp() {
     app.get('/me', getMe);
     app.post('/me/terms', postTerms);
     app.use('/business', requireBusiness, businessRouter);
+    app.use('/custom-fields', requireBusiness, customFieldsRouter);
     app.use('/professionals', requireBusiness, professionalsRouter);
     app.use('/services', requireBusiness, servicesRouter);
 
