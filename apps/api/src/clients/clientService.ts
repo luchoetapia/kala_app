@@ -3,10 +3,11 @@ import { z } from 'zod';
 
 import { assertActive, assertOwner, assertWritable } from '../access/assert.js';
 import type { Ctx } from '../business/context.js';
+import { ConflictError } from '../ConflictError.js';
 import { lockFieldsForValues } from '../customFields/customFieldRepository.js';
 import { withBusiness } from '../db/withBusiness.js';
 import { Client } from './Client.js';
-import { deleteClient, findClient, findClientForUpdate, listClients, saveClient } from './clientRepository.js';
+import { deleteClient, findClient, findClientForUpdate, hasHistory, listClients, saveClient } from './clientRepository.js';
 
 // Todo el equipo ve y edita a todos: a veces hay que darle turno al cliente de quien falta o ya no trabaja.
 
@@ -47,10 +48,15 @@ export async function updateClient(ctx: Ctx, id: string, { customValues = {}, ..
     });
 }
 
-/** Todavía nadie tiene turnos ni cobros. Con ellos, quien tenga historial se va a anonimizar en vez de borrarse. */
+/** Quien tiene historial no se borra: se archiva. false si el negocio no tiene ese cliente. */
 export async function removeClient(ctx: Ctx, id: string) {
     assertOwner(ctx);
     assertWritable(ctx);
     const clientId = z.uuid().parse(id);
-    return withBusiness(ctx.businessId, (tx) => deleteClient(tx, clientId));
+    return withBusiness(ctx.businessId, async (tx) => {
+        // Con la fila bloqueada, nadie le agenda un turno mientras se borra.
+        if (!(await findClientForUpdate(tx, clientId))) return false;
+        if (await hasHistory(tx, clientId)) throw new ConflictError('client_has_history');
+        return deleteClient(tx, clientId);
+    });
 }

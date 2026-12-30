@@ -55,7 +55,7 @@ export function ClientsPage() {
   return (
     <>
       <title>{`Clientes · ${business.name}`}</title>
-      <EmptyState title="No podés ver los clientes" text="Tu ficha de profesional está inactiva. Hablá con la dueña del negocio si es un error." />
+      <EmptyState title="No podés ver los clientes" text="Tu ficha de profesional está inactiva. Si es un error, hablá con quien administra el negocio." />
     </>
   )
 }

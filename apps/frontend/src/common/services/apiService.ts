@@ -33,7 +33,7 @@ const NOTICES: Record<string, Notice> = {
     level: 'warning',
     message: 'Tu ficha está inactiva: podés ver tus datos, pero no cargar nada nuevo.',
   },
-  owner_only: { level: 'warning', message: 'Solo la dueña del negocio puede hacer este cambio.' },
+  owner_only: { level: 'warning', message: 'Solo quien administra el negocio puede hacer este cambio.' },
   not_found: { level: 'error', message: 'No encontramos lo que buscás. Puede que ya no exista.' },
   limit_reached: { level: 'warning', message: 'Llegaste al límite de tu plan.' },
   too_many_requests: { level: 'warning', message: 'Hiciste demasiados intentos. Esperá un momento y probá de nuevo.' },
@@ -51,6 +51,14 @@ const NOTICES: Record<string, Notice> = {
   user_taken: { level: 'warning', message: 'Ese usuario ya es de otro profesional.' },
   already_invited: { level: 'warning', message: 'Ese email ya tiene una invitación pendiente para otro profesional.' },
   field_in_use: { level: 'warning', message: 'Ya hay clientes con ese dato. Podés desactivar el campo, pero no borrarlo ni quitar lo elegido.' },
+  client_has_history: { level: 'warning', message: 'Este cliente ya tiene turnos: podés archivarlo, pero no borrarlo.' },
+  client_unavailable: { level: 'warning', message: 'Ese cliente está archivado o ya no existe.' },
+  service_unavailable: { level: 'warning', message: 'Ese servicio está desactivado o ya no existe.' },
+  professional_unavailable: { level: 'warning', message: 'Ese profesional está inactivo o ya no existe.' },
+  appointment_closed: { level: 'warning', message: 'Este turno ya está cerrado. Para editarlo, primero volvé a confirmarlo.' },
+  invalid_status_change: { level: 'warning', message: 'El turno cambió de estado. Actualizá la página e intentá de nuevo.' },
+  not_your_appointment: { level: 'warning', message: 'Solo podés modificar tus propios turnos.' },
+  needs_confirmation: { level: 'warning', message: 'Ese horario no está libre.' },
   feature_not_available: { level: 'info', message: 'Tu plan no incluye esta herramienta.' },
 }
 

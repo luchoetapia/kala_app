@@ -108,7 +108,7 @@ export function ServiceForm({ service, onClose }: { service?: Service; onClose: 
               boxed
               name="isBookableOnline"
               defaultChecked={service?.isBookableOnline}
-              description="Tus clientas lo ven en tu página de reservas."
+              description="Tus clientes lo ven en tu página de reservas."
             >
               Se reserva online
             </Checkbox>
