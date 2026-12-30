@@ -3,12 +3,12 @@ import type { AddressInfo } from 'node:net';
 import { eq, inArray } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
-import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, inject, it, vi } from 'vitest';
 
 import { createApp } from '../src/app.js';
 import type { Ctx } from '../src/business/context.js';
 import { pool } from '../src/db/client.js';
-import { appointmentItems, appointments } from '../src/db/schema/appointments.js';
+import { appointmentItems, appointments, workPhotos, works as worksTable } from '../src/db/schema/appointments.js';
 import { businesses, users } from '../src/db/schema/auth.js';
 import { clients } from '../src/db/schema/clients.js';
 import { professionals, professionalSchedules, timeOff } from '../src/db/schema/professional.js';
@@ -16,7 +16,15 @@ import { services } from '../src/db/schema/services.js';
 import { withBusiness } from '../src/db/withBusiness.js';
 import { appointmentsRouter } from '../src/routes/appointments.js';
 import { clientsRouter } from '../src/routes/clients.js';
+import { removeImage, uploadImage } from '../src/storage/storage.js';
 import { requestAs } from './requestAs.js';
+
+vi.mock('../src/storage/storage.js', () => ({
+    uploadImage: vi.fn(async (folder: string) => `${folder}/${crypto.randomUUID()}.png`),
+    removeImage: vi.fn(),
+    publicUrl: (path: string | null) => path,
+    signedUrls: async (paths: string[]) => new Map(paths.map((path) => [path, `https://firmada/${path}`])),
+}));
 
 const adminPool = new Pool({ connectionString: inject('testAdminUrl') });
 const admin = drizzle(adminPool);
@@ -36,7 +44,7 @@ const NOT_FOUND = { status: 404, body: { code: 'not_found' } };
 const forbidden = (code: string) => ({ status: 403, body: { code } });
 const conflict = (code: string) => ({ status: 409, body: { code } });
 
-const request = (method: string, path = '/', body?: object, ctx: Partial<Ctx> = {}) =>
+const request = (method: string, path = '/', body?: object | Buffer, ctx: Partial<Ctx> = {}) =>
     requestAs({ businessId: A, userId: OWNER, ...ctx }, appointmentsRouter, method, path, body);
 const item = (professionalId = ana, values: object = {}) => ({ serviceId: cut, professionalId, ...values });
 const post = (values: object = {}, ctx: Partial<Ctx> = {}) =>
@@ -128,6 +136,10 @@ describe('tablas', () => {
             startAt: values.startAt,
             endAt: values.endAt,
         });
+        const workId = crypto.randomUUID();
+        await admin.insert(worksTable).values({ businessId: A, id: workId, appointmentId: values.id });
+        await admin.insert(workPhotos).values({ businessId: A, id: crypto.randomUUID(), workId, path: 'x', kind: 'other', position: 0 });
+        await admin.update(appointmentItems).set({ workId }).where(eq(appointmentItems.appointmentId, values.id));
         await admin.delete(businesses).where(eq(businesses.id, A));
         expect(await admin.select().from(appointmentItems).where(eq(appointmentItems.businessId, A))).toEqual([]);
     });
@@ -160,7 +172,7 @@ describe('alta', () => {
             ],
         });
         await admin.update(services).set({ price: 99999, durationMinutes: 5 }).where(eq(services.id, cut));
-        expect(await request('GET', `/${created.id}`)).toEqual({ status: 200, body: created });
+        expect(await request('GET', `/${created.id}`)).toEqual({ status: 200, body: { ...created, works: [] } });
         const [saved] = await admin.select().from(appointments).where(eq(appointments.id, created.id));
         expect(saved!.createdBy).toBe(OWNER);
     });
@@ -442,7 +454,7 @@ describe('edición', () => {
         expect(moved.body.items.map((i: { id: string }) => i.id)).toEqual(created.items.map((i: { id: string }) => i.id));
         expect(moved.body.items[0]).toMatchObject({ price: 12000, endAt: at('10:30').toISOString() });
         expect(moved.body).toMatchObject({ startAt: at('09:15').toISOString(), endAt: at('11:30').toISOString() });
-        expect((await request('GET', `/${created.id}`)).body).toEqual(moved.body);
+        expect((await request('GET', `/${created.id}`)).body).toMatchObject(moved.body);
     });
 
     it('moverlo sobre otro avisa', async () => {
@@ -499,7 +511,7 @@ describe('edición', () => {
         for (const wrong of [[{ id: other.items[0].id, ...item() }], [own, own]]) {
             expect(await patch(id, { items: wrong })).toMatchObject({ status: 400, body: { code: 'bad_request' } });
         }
-        expect((await request('GET', `/${other.id}`)).body).toEqual(other);
+        expect((await request('GET', `/${other.id}`)).body).toMatchObject(other);
     });
 
     it('un turno cancelado no se edita', async () => {
@@ -605,5 +617,232 @@ describe('estados', () => {
             expect(await request('PATCH', `/${own.id}`, { notes: 'x' }, ctx)).toEqual(forbidden(code));
             expect(await change(own.id, 'cancelled', {}, ctx)).toEqual(forbidden(code));
         }
+    });
+});
+
+describe('atender ahora', () => {
+    const walkIn = (values: object = {}, ctx: Partial<Ctx> = {}) =>
+        request('POST', '/walk-in', { clientId: null, items: [item()], ...values }, ctx);
+
+    it('empieza en el minuto en curso, confirmado y sin cliente', async () => {
+        const before = Math.floor(Date.now() / 60_000) * 60_000;
+        const { status, body } = await walkIn({ startAt: at('09:00') });
+        expect([status, body.status, body.source, body.client]).toEqual([201, 'confirmed', 'walk_in', null]);
+        expect([before, before + 60_000]).toContain(Date.parse(body.startAt));
+        expect((await walkIn({ clientId: tomas, items: [item(bea)] })).body.client.name).toBe('Tomás Quiroga');
+    });
+
+    it('avisa si está ocupado y respeta los mismos permisos', async () => {
+        await walkIn();
+        expect((await walkIn()).body).toMatchObject({ code: 'needs_confirmation', conflicts: [{ type: 'overlap', clientName: null }] });
+        expect((await walkIn({ confirm: true })).status).toBe(201);
+        expect(await walkIn({}, beatriz)).toEqual(forbidden('not_your_appointment'));
+        expect((await walkIn({ items: [item(bea)] }, beatriz)).status).toBe(201);
+        expect(await walkIn({ clientId: crypto.randomUUID(), confirm: true })).toEqual(conflict('client_unavailable'));
+        expect(await walkIn({}, { access: { readOnly: true } as Ctx['access'] })).toEqual(forbidden('read_only'));
+    });
+
+    it('un turno común sigue pidiendo cliente', async () => {
+        expect((await post({ clientId: null })).status).toBe(400);
+    });
+});
+
+describe('completar', () => {
+    const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    type Item = { id: string; price: number | null };
+    type Work = { id: string; notes: string | null; itemIds: string[]; photos: { id: string; kind: string; url: string }[] };
+
+    const complete = (id: string, body: object, ctx: Partial<Ctx> = {}) => request('PUT', `/${id}/completion`, body, ctx);
+    /** Todo junto, con los precios que tenía. */
+    const together = (items: Item[], work: object = {}) => ({
+        items: items.map(({ id, price }) => ({ id, price })),
+        works: [{ itemIds: items.map(({ id }) => id), notes: null, ...work }],
+    });
+    const upload = (id: string, workId: string, kind = 'before', ctx: Partial<Ctx> = {}, body: object = PNG) =>
+        request('POST', `/${id}/works/${workId}/photos/${kind}`, body, ctx);
+    const get = async (id: string) => (await request('GET', `/${id}`)).body;
+    const commissions = async (id: string) =>
+        (await admin.select().from(appointmentItems).where(eq(appointmentItems.appointmentId, id)))
+            .sort((a, b) => a.startAt.getTime() - b.startAt.getTime())
+            .map(({ commissionPct, commissionAmount }) => [commissionPct, commissionAmount]);
+    const paths = async () => (await admin.select().from(workPhotos).where(eq(workPhotos.businessId, A)).orderBy(workPhotos.position)).map(({ path }) => path);
+
+    beforeEach(() => {
+        vi.mocked(uploadImage).mockClear();
+        vi.mocked(removeImage).mockClear();
+    });
+
+    /** Color con Ana y corte con Beatriz, ya completado y todo junto. */
+    async function completed(work: object = { notes: 'Color 7.1' }) {
+        const { id, items } = await create({ items: [item(ana, { serviceId: color }), item(bea)] });
+        const { status, body } = await complete(id, together(items, work));
+        expect(status, JSON.stringify(body)).toBe(200);
+        return body as { id: string; items: Item[]; works: Work[] };
+    }
+
+    it('guarda el precio final, el trabajo y la comisión de cada quien', async () => {
+        await admin.update(professionals).set({ commissionPct: 33.33 }).where(eq(professionals.id, ana));
+        const { id, items } = await create({ items: [item(ana, { price: null }), item(bea)] });
+        const { body } = await complete(id, {
+            items: [{ id: items[0].id, price: 10000 }, { id: items[1].id, price: null }],
+            works: [{ itemIds: [items[1].id, items[0].id], notes: ' Desmechado ' }],
+        });
+        expect(body).toMatchObject({
+            status: 'completed',
+            items: [{ price: 10000 }, { price: null }],
+            works: [{ notes: 'Desmechado', itemIds: [items[0].id, items[1].id], photos: [] }],
+        });
+        expect(await commissions(id)).toEqual([[33.33, 3333], [null, null]]);
+        // En la agenda no viajan los trabajos.
+        expect((await day()).body[0]).not.toHaveProperty('works');
+    });
+
+    it('corregir uno completado usa el porcentaje de aquel momento; reabrirlo, el nuevo', async () => {
+        await admin.update(professionals).set({ commissionPct: 50 }).where(eq(professionals.id, ana));
+        const { id, items } = await create();
+        await complete(id, together(items));
+        await admin.update(professionals).set({ commissionPct: 10 }).where(eq(professionals.id, ana));
+        const [work] = (await get(id)).works;
+        await complete(id, together([{ id: items[0].id, price: 20000 }], { id: work.id, notes: 'Quedó bien' }));
+        expect(await commissions(id)).toEqual([[50, 10000]]);
+
+        const reopened = await request('PUT', `/${id}/status`, { status: 'confirmed' });
+        expect(reopened.body.status).toBe('confirmed');
+        expect(await commissions(id)).toEqual([[null, null]]);
+        expect((await get(id)).works).toMatchObject([{ id: work.id, notes: 'Quedó bien', itemIds: [items[0].id] }]);
+        await complete(id, together([{ id: items[0].id, price: 20000 }], { id: work.id }));
+        expect(await commissions(id)).toEqual([[10, 2000]]);
+    });
+
+    it('sube fotos al bucket privado y las muestra con un enlace', async () => {
+        const { id, works: [work] } = await completed();
+        const { status, body } = await upload(id, work!.id, 'after');
+        expect(status).toBe(201);
+        await upload(id, work!.id);
+        const [path] = await paths();
+        expect(path).toMatch(new RegExp(`^${A}/works/`));
+        expect(vi.mocked(uploadImage).mock.calls[0]![2]).toBe('private');
+        const { photos } = (await get(id)).works[0];
+        expect(photos.map(({ kind }: { kind: string }) => kind)).toEqual(['after', 'before']);
+        expect(photos[0]).toEqual({ id: body.id, kind: 'after', url: `https://firmada/${path}` });
+    });
+
+    it('separar, juntar y quitar mueve las fotos sin perder ninguna', async () => {
+        const { id, items, works: [work] } = await completed();
+        const ids: string[] = [];
+        for (const kind of ['before', 'after', 'other']) ids.push((await upload(id, work!.id, kind)).body.id);
+        const prices = together(items).items;
+
+        const split = await complete(id, {
+            items: prices,
+            works: [
+                { id: work!.id, itemIds: [items[0]!.id], notes: 'Color', photoIds: [ids[0]] },
+                { itemIds: [items[1]!.id], notes: 'Corte', photoIds: [ids[1]] },
+            ],
+        });
+        const [first, second] = split.body.works as Work[];
+        // La tercera no se nombró: queda en su trabajo.
+        expect(first!.photos.map((photo) => photo.id)).toEqual([ids[0], ids[2]]);
+        expect(second!.photos.map((photo) => photo.id)).toEqual([ids[1]]);
+
+        // Queda el segundo; las del primero que nadie nombró pasan a él.
+        const [, , removedPath] = await paths();
+        const joined = await complete(id, {
+            items: prices,
+            works: [{ id: second!.id, itemIds: items.map((i) => i.id), notes: null, photoIds: [ids[0]] }],
+            removedPhotoIds: [ids[2]],
+        });
+        expect(joined.body.works).toHaveLength(1);
+        expect(joined.body.works[0].photos.map((photo: { id: string }) => photo.id)).toEqual([ids[0], ids[1]]);
+        expect(vi.mocked(removeImage).mock.calls.filter(([path]) => path)).toEqual([[removedPath, 'private']]);
+        expect(await admin.select().from(worksTable).where(eq(worksTable.appointmentId, id))).toHaveLength(1);
+    });
+
+    it('al quitar un servicio de uno reabierto, sus notas y fotos quedan', async () => {
+        const { id, items } = await create({ items: [item(ana, { serviceId: color }), item(bea)] });
+        const { body } = await complete(id, {
+            items: together(items).items,
+            works: items.map((i: Item, n: number) => ({ itemIds: [i.id], notes: `Trabajo ${n + 1}` })),
+        });
+        await upload(id, body.works[1].id);
+        await request('PUT', `/${id}/status`, { status: 'confirmed' });
+        await request('PATCH', `/${id}`, { items: [{ id: items[0].id, ...item(ana, { serviceId: color }) }] });
+        const orphan = (await get(id)).works.find((work: Work) => !work.itemIds.length);
+        expect(orphan).toMatchObject({ notes: 'Trabajo 2', photos: [{ kind: 'before' }] });
+        const again = await complete(id, together([items[0]], { id: body.works[0].id }));
+        expect(again.body.works).toMatchObject([{ photos: [{ kind: 'before' }] }]);
+    });
+
+    it('rechaza lo que no cierra con el turno', async () => {
+        const { id, items } = await create({ items: [item(ana, { serviceId: color }), item(bea)] });
+        const ok = together(items);
+        for (const body of [
+            { ...ok, items: ok.items.slice(1) },
+            { ...ok, items: [ok.items[0], ok.items[0]] },
+            { ...ok, works: [{ itemIds: [items[0].id], notes: null }] },
+            { ...ok, works: [...ok.works, { itemIds: [items[0].id], notes: null }] },
+            { ...ok, works: [{ ...ok.works[0], id: crypto.randomUUID() }] },
+            { ...ok, works: [{ ...ok.works[0], photoIds: [crypto.randomUUID()] }] },
+            { ...ok, works: [] },
+            { ...ok, items: [{ ...ok.items[0], price: -1 }, ok.items[1]] },
+        ]) {
+            expect((await complete(id, body)).status).toBe(400);
+        }
+        expect((await get(id)).status).toBe('pending');
+        await request('PUT', `/${id}/status`, { status: 'cancelled' });
+        expect(await complete(id, ok)).toEqual(conflict('invalid_status_change'));
+    });
+
+    it('una foto va solo a un trabajo propio de un turno completado', async () => {
+        const { id, works: [work] } = await completed();
+        const workId = work!.id;
+        for (const [path, ctx] of [
+            [`/${id}/works/${crypto.randomUUID()}/photos/before`, {}],
+            [`/${crypto.randomUUID()}/works/${workId}/photos/before`, {}],
+            [`/${id}/works/${workId}/photos/before`, { businessId: B }],
+        ] as const) {
+            expect(await request('POST', path, PNG, ctx)).toEqual(NOT_FOUND);
+        }
+        expect(await upload(id, workId, 'before', beatriz)).toEqual(forbidden('not_your_appointment'));
+        // Se subieron y no se pudieron guardar: no quedan sueltas.
+        expect(vi.mocked(removeImage).mock.calls.every(([path, bucket]) => path && bucket === 'private')).toBe(true);
+        expect(vi.mocked(removeImage)).toHaveBeenCalledTimes(4);
+
+        vi.mocked(uploadImage).mockClear();
+        expect((await upload(id, workId, 'selfie')).status).toBe(400);
+        expect((await upload(id, workId, 'before', {}, Buffer.from('<svg/>'))).status).toBe(400);
+        expect(await upload(id, workId, 'before', { access: { readOnly: true } as Ctx['access'] })).toEqual(forbidden('read_only'));
+        expect(uploadImage).not.toHaveBeenCalled();
+
+        await request('PUT', `/${id}/status`, { status: 'confirmed' });
+        expect(await upload(id, workId)).toEqual(conflict('invalid_status_change'));
+        expect(await paths()).toEqual([]);
+    });
+
+    it('hasta 20 fotos por turno, aunque lleguen juntas', async () => {
+        const { id, works: [work] } = await completed();
+        await admin.insert(workPhotos).values(
+            Array.from({ length: 18 }, (_, position) => ({
+                businessId: A, id: crypto.randomUUID(), workId: work!.id, path: `p${position}`, kind: 'other' as const, position,
+            })),
+        );
+        const results = await Promise.all(Array.from({ length: 4 }, () => upload(id, work!.id)));
+        expect(results.map(({ status }) => status).sort()).toEqual([201, 201, 409, 409]);
+        expect(await paths()).toHaveLength(20);
+    });
+
+    it('una profesional completa solo lo suyo', async () => {
+        const own = await create({ items: [item(bea)] });
+        const shared = await create({ startAt: at('12:00'), items: [item(ana), item(bea)] });
+        const other = await create({ startAt: at('15:00') });
+        expect((await complete(own.id, together(own.items), beatriz)).status).toBe(200);
+        expect(await complete(shared.id, together(shared.items), beatriz)).toEqual(forbidden('not_your_appointment'));
+        expect(await complete(other.id, together(other.items), beatriz)).toEqual(NOT_FOUND);
+        expect(await complete(own.id, together(own.items), { ...beatriz, isDeactivated: true })).toEqual(forbidden('professional_inactive'));
+        // El compartido lo ve entero, sin el precio ajeno.
+        await complete(shared.id, together(shared.items, { notes: 'Para las dos' }));
+        const { body } = await request('GET', `/${shared.id}`, undefined, beatriz);
+        expect(body.works[0].notes).toBe('Para las dos');
+        expect(body.items[0]).not.toHaveProperty('price');
     });
 });

@@ -171,10 +171,10 @@ describe('logos', () => {
         const changed = await logo(cookie, 'PUT', 'small');
         expect(changed.body).toEqual({ logo: publicUrl(await uploaded(0)), logoSmall: publicUrl(await uploaded(2)) });
         expect((await http(cookie, '/me')).body.businesses[0]).toMatchObject(changed.body);
-        expect(vi.mocked(removeImage).mock.calls.flat().filter(Boolean)).toEqual([await uploaded(1)]);
+        expect(vi.mocked(removeImage).mock.calls.flatMap(([path]) => path ?? [])).toEqual([await uploaded(1)]);
 
         expect((await logo(cookie, 'DELETE', 'full')).body).toEqual({ logo: null, logoSmall: publicUrl(await uploaded(2)) });
-        expect(vi.mocked(removeImage)).toHaveBeenLastCalledWith(await uploaded(0));
+        expect(vi.mocked(removeImage)).toHaveBeenLastCalledWith(await uploaded(0), 'public');
     });
 
     it('solo cambia el del negocio activo', async () => {

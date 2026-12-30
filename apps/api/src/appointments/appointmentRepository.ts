@@ -96,6 +96,9 @@ export async function findAppointmentForUpdate(tx: Tx, id: string) {
             startAt: appointmentItems.startAt,
             endAt: appointmentItems.endAt,
             price: appointmentItems.price,
+            workId: appointmentItems.workId,
+            commissionPct: appointmentItems.commissionPct,
+            commissionAmount: appointmentItems.commissionAmount,
         })
         .from(appointmentItems)
         .where(eq(appointmentItems.appointmentId, id))
@@ -175,6 +178,15 @@ export async function listTeam(
             .filter((absence) => absence.professionalId === null || absence.professionalId === member.id)
             .map(({ professionalId: _, ...absence }) => absence),
     }));
+}
+
+/** Qué comisión cobra hoy cada quien. */
+export async function findCommissions(tx: Tx, ids: string[]) {
+    const rows = await tx
+        .select({ id: professionals.id, pct: professionals.commissionPct })
+        .from(professionals)
+        .where(inArray(professionals.id, ids));
+    return new Map(rows.map(({ id, pct }) => [id, pct]));
 }
 
 /** Impide que lo borren hasta terminar. */

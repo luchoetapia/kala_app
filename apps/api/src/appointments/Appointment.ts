@@ -11,7 +11,15 @@ export type AppointmentItem = {
     startAt: Date;
     endAt: Date;
     price: number | null;
+    /** Sus notas y fotos; null hasta completar el turno. */
+    workId: string | null;
+    /** null hasta completar el turno, o si no cobra comisión. */
+    commissionPct: number | null;
+    commissionAmount: number | null;
 };
+
+const commissionOf = (price: number | null, pct: number | null) =>
+    price === null || pct === null ? null : Math.round(price * pct) / 100;
 
 type AppointmentValues = {
     clientId: string | null;
@@ -67,8 +75,25 @@ export class Appointment implements AppointmentValues {
         return new Appointment(this.id, { ...this, ...changes });
     }
 
+    /** Al reabrir un turno completado se conservan sus trabajos; la comisión se vuelve a calcular al completarlo. */
     changeStatus(status: AppointmentStatus) {
         if (!canChangeStatus(this.status, status)) throw new ConflictError('invalid_status_change');
-        return new Appointment(this.id, { ...this, status });
+        const items =
+            this.status === 'completed'
+                ? this.items.map((item) => ({ ...item, commissionPct: null, commissionAmount: null }))
+                : this.items;
+        return new Appointment(this.id, { ...this, status, items });
+    }
+
+    /** Si ya estaba completado, corrige los precios y trabajos con el porcentaje de comisión de aquel momento. */
+    complete(results: { id: string; price: number | null; workId: string }[], currentPct: Map<string, number | null>) {
+        const isDone = this.status === 'completed';
+        if (!isDone && !canChangeStatus(this.status, 'completed')) throw new ConflictError('invalid_status_change');
+        const items = this.items.map((item) => {
+            const { price, workId } = results.find(({ id }) => id === item.id)!;
+            const commissionPct = isDone ? item.commissionPct : (currentPct.get(item.professionalId) ?? null);
+            return { ...item, price, workId, commissionPct, commissionAmount: commissionOf(price, commissionPct) };
+        });
+        return new Appointment(this.id, { ...this, status: 'completed', items });
     }
 }

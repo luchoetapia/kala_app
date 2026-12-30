@@ -1,6 +1,6 @@
-import { APPOINTMENT_SOURCES, APPOINTMENT_STATUSES } from '@kala_app/shared';
+import { APPOINTMENT_SOURCES, APPOINTMENT_STATUSES, PHOTO_KINDS } from '@kala_app/shared';
 import { sql } from 'drizzle-orm';
-import { check, foreignKey, index, pgPolicy, pgTable, primaryKey, text, uuid } from 'drizzle-orm/pg-core';
+import { check, foreignKey, index, numeric, pgPolicy, pgTable, primaryKey, smallint, text, uuid } from 'drizzle-orm/pg-core';
 
 import { createdAt, instant, kalaApp, money, ownBusiness } from '../columns.js';
 import { businesses, users } from './auth.js';
@@ -43,6 +43,57 @@ export const appointments = pgTable(
     ],
 );
 
+// Las notas y fotos de uno o varios servicios de un turno. Nace al completarlo.
+export const works = pgTable(
+    'works',
+    {
+        businessId: text('business_id')
+            .notNull()
+            .references(() => businesses.id, { onDelete: 'cascade' }),
+        id: uuid('id').notNull(),
+        appointmentId: uuid('appointment_id').notNull(),
+        notes: text('notes'),
+        createdAt,
+    },
+    (t) => [
+        primaryKey({ columns: [t.businessId, t.id] }),
+        foreignKey({
+            name: 'works_appointment_fk',
+            columns: [t.businessId, t.appointmentId],
+            foreignColumns: [appointments.businessId, appointments.id],
+        }).onDelete('cascade'),
+        index('works_business_id_appointment_id_idx').on(t.businessId, t.appointmentId),
+        pgPolicy('works_own_business', { to: kalaApp, using: ownBusiness, withCheck: ownBusiness }),
+    ],
+);
+
+export const workPhotos = pgTable(
+    'work_photos',
+    {
+        businessId: text('business_id')
+            .notNull()
+            .references(() => businesses.id, { onDelete: 'cascade' }),
+        id: uuid('id').notNull(),
+        workId: uuid('work_id').notNull(),
+        // Ruta en el bucket privado, no la URL.
+        path: text('path').notNull(),
+        kind: text('kind', { enum: PHOTO_KINDS }).notNull(),
+        position: smallint('position').notNull(),
+        createdAt,
+    },
+    (t) => [
+        primaryKey({ columns: [t.businessId, t.id] }),
+        foreignKey({
+            name: 'work_photos_work_fk',
+            columns: [t.businessId, t.workId],
+            foreignColumns: [works.businessId, works.id],
+        }).onDelete('cascade'),
+        index('work_photos_business_id_work_id_idx').on(t.businessId, t.workId),
+        check('work_photos_kind_check', sql`${t.kind} in ('before', 'after', 'other')`),
+        pgPolicy('work_photos_own_business', { to: kalaApp, using: ownBusiness, withCheck: ownBusiness }),
+    ],
+);
+
 export const appointmentItems = pgTable(
     'appointment_items',
     {
@@ -57,6 +108,10 @@ export const appointmentItems = pgTable(
         endAt: instant('end_at').notNull(),
         // Se copia al agendar: un cambio en la lista no altera turnos ya cargados. null es "a presupuestar".
         price: money('price'),
+        workId: uuid('work_id'),
+        // Se copian al completar: cambiar el porcentaje no altera lo ya hecho.
+        commissionPct: numeric('commission_pct', { precision: 5, scale: 2, mode: 'number' }),
+        commissionAmount: money('commission_amount'),
         createdAt,
     },
     (t) => [
@@ -76,10 +131,16 @@ export const appointmentItems = pgTable(
             columns: [t.businessId, t.professionalId],
             foreignColumns: [professionals.businessId, professionals.id],
         }),
+        foreignKey({
+            name: 'appointment_items_work_fk',
+            columns: [t.businessId, t.workId],
+            foreignColumns: [works.businessId, works.id],
+        }),
         index('appointment_items_business_id_professional_id_start_at_idx').on(t.businessId, t.professionalId, t.startAt),
         index('appointment_items_business_id_appointment_id_idx').on(t.businessId, t.appointmentId),
         check('appointment_items_dates_check', sql`${t.endAt} > ${t.startAt}`),
         check('appointment_items_price_check', sql`${t.price} >= 0`),
+        check('appointment_items_commission_check', sql`${t.commissionPct} between 0 and 100 and ${t.commissionAmount} >= 0`),
         pgPolicy('appointment_items_own_business', { to: kalaApp, using: ownBusiness, withCheck: ownBusiness }),
     ],
 );

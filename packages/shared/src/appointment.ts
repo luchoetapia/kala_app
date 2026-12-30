@@ -4,6 +4,7 @@ import { clientSchema } from './client.js';
 import { localMoment } from './localTime.js';
 import { instantSchema, type ScheduleSlot } from './professional.js';
 import { serviceSchema } from './service.js';
+import type { WorkView } from './work.js';
 
 /** `pending` se muestra como "Sin confirmar" y `absent`, como "No vino". */
 export const APPOINTMENT_STATUSES = ['pending', 'confirmed', 'completed', 'cancelled', 'absent'] as const;
@@ -77,6 +78,12 @@ export const createAppointmentSchema = z.object({
 });
 export type CreateAppointment = z.input<typeof createAppointmentSchema>;
 
+/** Atender a alguien sin turno: empieza en el momento, y es lo único que admite no saber quién es. */
+export const walkInSchema = createAppointmentSchema
+    .pick({ items: true, confirm: true })
+    .extend({ clientId: z.uuid().nullable() });
+export type WalkIn = z.input<typeof walkInSchema>;
+
 /** Un campo ausente no cambia; `items` reemplaza la lista entera. */
 export const updateAppointmentSchema = z.object({
     clientId: z.uuid().optional(),
@@ -149,4 +156,6 @@ export type AppointmentView = {
         /** null es "a presupuestar"; no viene si lo atiende otra persona del equipo. */
         price?: number | null;
     }[];
+    /** Solo al pedir un turno; en la agenda no viene. */
+    works?: WorkView[];
 };

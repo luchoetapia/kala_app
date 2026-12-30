@@ -10,3 +10,4 @@ export * from './phone.js';
 export * from './professional.js';
 export * from './service.js';
 export * from './terms.js';
+export * from './work.js';

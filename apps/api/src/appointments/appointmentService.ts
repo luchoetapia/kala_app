@@ -12,10 +12,12 @@ import {
     createAppointmentSchema,
     type UpdateAppointment,
     updateAppointmentSchema,
+    type WalkIn,
+    walkInSchema,
 } from '@kala_app/shared';
 import { z } from 'zod';
 
-import { AccessError, assertWritable } from '../access/assert.js';
+import { assertWritable } from '../access/assert.js';
 import type { Ctx } from '../business/context.js';
 import { ConflictError } from '../ConflictError.js';
 import { type Tx, withBusiness } from '../db/withBusiness.js';
@@ -24,40 +26,14 @@ import { Appointment, type AppointmentItem } from './Appointment.js';
 import {
     countActiveProfessionals,
     findActiveServices,
-    findAppointmentForUpdate,
     findAppointmentView,
-    findOwnProfessionalId,
     isClientAvailable,
     listAppointments,
     listTeam,
     saveAppointment,
 } from './appointmentRepository.js';
-
-// Cada profesional ve los turnos donde atiende y modifica solo los que son enteros suyos. Quien administra el negocio, todos.
-
-/** `all` es quien administra el negocio; si no, su ficha, o null si es del equipo y no atiende. */
-async function getViewer(tx: Tx, { role, userId }: Ctx) {
-    return role === 'owner' ? 'all' : await findOwnProfessionalId(tx, userId);
-}
-type Viewer = Awaited<ReturnType<typeof getViewer>>;
-
-const attends = (viewer: Viewer, items: { professionalId: string }[]) =>
-    viewer === 'all' || items.some((item) => item.professionalId === viewer);
-
-function assertAllOwn(viewer: Viewer, items: { professionalId: string }[]) {
-    if (viewer !== 'all' && items.some((item) => item.professionalId !== viewer)) throw new AccessError('not_your_appointment');
-}
-
-/** Saca lo que esa persona no puede ver: precios ajenos y, si está inactiva, el teléfono del cliente. */
-function visibleTo(viewer: Viewer, { isDeactivated }: Ctx, view: AppointmentView): AppointmentView {
-    return {
-        ...view,
-        client: view.client && { ...view.client, phone: isDeactivated ? null : view.client.phone },
-        items: view.items.map(({ price, ...item }) =>
-            viewer === 'all' || item.professionalId === viewer ? { ...item, price } : item,
-        ),
-    };
-}
+import { assertAllOwn, attends, findOwnForUpdate, getViewer, visibleTo } from './viewer.js';
+import { findWorks, toWorkViews } from './workRepository.js';
 
 export async function getAppointments(ctx: Ctx, query: z.input<typeof appointmentsQuerySchema>) {
     const filters = appointmentsQuerySchema.parse(query);
@@ -82,24 +58,40 @@ export async function getTeam(ctx: Ctx, query: z.input<typeof appointmentsQueryS
 /** null si el negocio no tiene ese turno o es de otra persona. */
 export async function getAppointment(ctx: Ctx, id: string) {
     const appointmentId = z.uuid().parse(id);
-    return withBusiness(ctx.businessId, async (tx) => {
+    const found = await withBusiness(ctx.businessId, async (tx) => {
         const viewer = await getViewer(tx, ctx);
         const view = await findAppointmentView(tx, appointmentId);
-        return view && attends(viewer, view.items) ? visibleTo(viewer, ctx, view) : null;
+        return view && attends(viewer, view.items)
+            ? { view: visibleTo(viewer, ctx, view), works: await findWorks(tx, appointmentId) }
+            : null;
     });
+    // Los enlaces de las fotos se piden afuera, para no tener la transacción abierta mientras responde el storage.
+    return found && { ...found.view, works: await toWorkViews(found.works) };
 }
 
-export async function createAppointment(ctx: Ctx, input: CreateAppointment, source: AppointmentSource = 'panel') {
+export function createAppointment(ctx: Ctx, input: CreateAppointment, source: AppointmentSource = 'panel') {
     assertWritable(ctx);
-    const { startAt, items, confirm, ...values } = createAppointmentSchema.parse(input);
+    return book(ctx, { ...createAppointmentSchema.parse(input), source });
+}
+
+/** Empieza ahora, en el minuto en curso, y no hay nada que confirmar. */
+export function createWalkIn(ctx: Ctx, input: WalkIn) {
+    assertWritable(ctx);
+    const startAt = new Date();
+    startAt.setSeconds(0, 0);
+    return book(ctx, { ...walkInSchema.parse(input), startAt, status: 'confirmed', notes: null, source: 'walk_in' });
+}
+
+type Booking = Omit<z.output<typeof createAppointmentSchema>, 'clientId'> & { clientId: string | null; source: AppointmentSource };
+
+function book(ctx: Ctx, { startAt, items, confirm, ...values }: Booking) {
     return withBusiness(ctx.businessId, async (tx) => {
         const viewer = await getViewer(tx, ctx);
         assertAllOwn(viewer, items);
         await lockAgendas(tx, ctx.businessId, items.map((item) => item.professionalId));
-        await assertClientAvailable(tx, values.clientId);
+        if (values.clientId) await assertClientAvailable(tx, values.clientId);
         const appointment = Appointment.create({
             ...values,
-            source,
             createdBy: ctx.userId,
             items: await buildItems(tx, startAt, items, []),
         });
@@ -157,8 +149,8 @@ export async function changeAppointmentStatus(ctx: Ctx, id: string, input: Chang
         const viewer = await getViewer(tx, ctx);
         const current = await findOwnForUpdate(tx, viewer, appointmentId);
         if (!current) return null;
-        // Completar y reabrir llegan con los trabajos: hasta entonces no se admiten.
-        if (status === 'completed' || current.status === 'completed') throw new ConflictError('invalid_status_change');
+        // Completar lleva los precios finales y los trabajos: va por completeAppointment.
+        if (status === 'completed') throw new ConflictError('invalid_status_change');
         const changed = current.changeStatus(status);
 
         // Mientras estuvo cancelado o ausente, su lugar se pudo ocupar.
@@ -169,14 +161,6 @@ export async function changeAppointmentStatus(ctx: Ctx, id: string, input: Chang
         await saveAppointment(tx, ctx.businessId, changed);
         return visibleTo(viewer, ctx, (await findAppointmentView(tx, appointmentId))!);
     });
-}
-
-/** null si no existe o no atiende ahí. Uno compartido lo ve, pero no lo puede modificar. */
-async function findOwnForUpdate(tx: Tx, viewer: Viewer, id: string) {
-    const appointment = await findAppointmentForUpdate(tx, id);
-    if (!appointment || !attends(viewer, appointment.items)) return null;
-    assertAllOwn(viewer, appointment.items);
-    return appointment;
 }
 
 async function assertClientAvailable(tx: Tx, clientId: string) {
@@ -221,6 +205,9 @@ async function buildItems(tx: Tx, startAt: Date, items: AppointmentItemInput[], 
             professionalId: item.professionalId,
             durationMinutes: durationMinutes ?? defaults.durationMinutes,
             price: price === undefined ? defaults.price : price,
+            workId: before?.workId ?? null,
+            commissionPct: null,
+            commissionAmount: null,
         };
     });
     return chainItems(startAt, timed).map(({ durationMinutes, ...item }): AppointmentItem => item);
