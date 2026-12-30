@@ -10,8 +10,8 @@ type Props = FieldProps & {
   end?: string
   /** Valores para elegir; se puede escribir otro. */
   suggestions?: string[]
-  /** Para un texto de varios renglones. */
-  multiline?: boolean
+  /** Para un texto de varios renglones. `grow` arranca en uno y crece al escribir. */
+  multiline?: boolean | 'grow'
 } & Omit<ComponentProps<'input'>, 'id' | 'className'>
 
 /** Con `type="password"` suma el botón para ver lo escrito. */
@@ -38,10 +38,10 @@ export function Input({
       {(control) =>
         multiline ? (
           <textarea
-            rows={3}
+            rows={multiline === 'grow' ? 1 : 3}
             {...(props as unknown as ComponentProps<'textarea'>)}
             {...control}
-            className={`${control.className} block resize-y py-3 leading-normal`}
+            className={`${control.className} block resize-y py-3 leading-normal ${multiline === 'grow' ? 'field-sizing-content' : ''}`}
           />
         ) : (
           <>

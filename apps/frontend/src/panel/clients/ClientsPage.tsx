@@ -13,7 +13,10 @@ import { usePanel } from '../usePanel.ts'
 import { ClientCard } from './ClientCard.tsx'
 import { ClientDetail } from './ClientDetail.tsx'
 import { ClientForm } from './ClientForm.tsx'
+import { CustomFieldForm } from './CustomFieldForm.tsx'
+import { CustomFieldsModal } from './CustomFieldsModal.tsx'
 import { useClientCount, useClients } from './useClients.ts'
+import type { CustomField } from './useCustomFields.ts'
 
 // Completa las filas con 2, 3 o 4 tarjetas.
 const PAGE_SIZE = 12
@@ -39,7 +42,11 @@ function countLabel(total: number, { status }: ClientsQuery) {
   return `${total} ${one ? 'cliente' : 'clientes'}${state}`
 }
 
-type Open = { view: 'detail'; client: Client } | { view: 'form'; client?: Client }
+type Open =
+  | { view: 'detail'; client: Client }
+  | { view: 'form'; client?: Client }
+  | { view: 'fields' }
+  | { view: 'field'; field?: CustomField }
 
 export function ClientsPage() {
   const { active, business } = usePanel()
@@ -73,6 +80,12 @@ function Clients() {
   const isEmpty = noneListed && count === 0
   const close = () => setOpen(null)
 
+  const customize = canEdit && business.role === 'owner' && (
+    <Button variant="subtle" onClick={() => setOpen({ view: 'fields' })} className="max-sm:w-full">
+      Personalizar ficha
+    </Button>
+  )
+
   function change(next: Partial<Filters>) {
     setFilters({ ...filters, ...next })
     setPage(1)
@@ -87,6 +100,7 @@ function Clients() {
         </Heading>
         {canEdit && data && !isEmpty && (
           <div className="flex flex-wrap-reverse gap-3 max-sm:w-full">
+            {customize}
             <Button onClick={() => setOpen({ view: 'form' })} className="max-sm:w-full">
               Nuevo cliente
             </Button>
@@ -99,9 +113,14 @@ function Clients() {
       {isEmpty && (
         <EmptyState
           title="Todavía no hay clientes"
-          text="Con el nombre alcanza para empezar. El resto lo podés completar cuando vengan."
+          text={`Con el nombre alcanza para empezar. El resto lo podés completar cuando vengan.${
+            customize
+              ? ' Si querés guardar otros datos, en Personalizar ficha podés agregar campos personalizados, como alergias, Instagram o cómo te conoció.'
+              : ''
+          }`}
         >
           {canEdit && <Button onClick={() => setOpen({ view: 'form' })}>Cargar el primero</Button>}
+          {customize}
         </EmptyState>
       )}
 
@@ -176,6 +195,12 @@ function Clients() {
         />
       )}
       {open?.view === 'form' && <ClientForm client={open.client} onClose={close} />}
+      {open?.view === 'fields' && (
+        <CustomFieldsModal onClose={close} onEdit={(field) => setOpen({ view: 'field', field })} />
+      )}
+      {open?.view === 'field' && (
+        <CustomFieldForm field={open.field} onClose={close} onBack={() => setOpen({ view: 'fields' })} />
+      )}
     </div>
   )
 }

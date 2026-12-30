@@ -27,7 +27,7 @@ export function CustomFieldInput({ field, value, choice, onChoose, error }: Prop
         autoComplete="off"
         error={error}
         {...(type === 'text'
-          ? { multiline: true, maxLength: 1000 }
+          ? { multiline: 'grow', maxLength: 1000 }
           : type === 'number'
             ? { inputMode: 'decimal', end: unit ?? undefined }
             : { type })}
