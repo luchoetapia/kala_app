@@ -745,6 +745,13 @@ describe('completar', () => {
         expect(first!.photos.map((photo) => photo.id)).toEqual([ids[0], ids[2]]);
         expect(second!.photos.map((photo) => photo.id)).toEqual([ids[1]]);
 
+        // Sin nombrar ninguna, cada una sigue en el suyo.
+        const same = await complete(id, {
+            items: prices,
+            works: [first!, second!].map((work) => ({ id: work.id, itemIds: work.itemIds, notes: work.notes })),
+        });
+        expect(same.body.works.map((work: Work) => work.photos.length)).toEqual([2, 1]);
+
         // Queda el segundo; las del primero que nadie nombró pasan a él.
         const [, , removedPath] = await paths();
         const joined = await complete(id, {

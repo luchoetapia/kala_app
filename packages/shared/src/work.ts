@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-import { clientSchema } from './client.js';
 import { serviceSchema } from './service.js';
 
 export const PHOTO_KINDS = ['before', 'after', 'other'] as const;
@@ -9,6 +8,9 @@ export const photoKindSchema = z.enum(PHOTO_KINDS);
 
 /** Por turno, entre todos sus trabajos. */
 export const MAX_PHOTOS = 20;
+
+/** Holgado: al juntar trabajos se suman sus notas. */
+export const MAX_WORK_NOTES = 10_000;
 
 const idsSchema = z.array(z.uuid()).max(MAX_PHOTOS);
 
@@ -23,7 +25,7 @@ export const completeAppointmentSchema = z.object({
                 /** El que ya existía; sin esto, uno nuevo. */
                 id: z.uuid().optional(),
                 itemIds: z.array(z.uuid()).min(1).max(20),
-                notes: clientSchema.shape.notes,
+                notes: z.string().trim().min(1).max(MAX_WORK_NOTES).nullable(),
                 /** Las ya subidas que van en este trabajo. Una que no se nombra queda donde estaba. */
                 photoIds: idsSchema.default([]),
             }),
