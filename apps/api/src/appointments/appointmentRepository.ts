@@ -8,7 +8,7 @@ import { professionals } from '../db/schema/professional.js';
 import { services } from '../db/schema/services.js';
 import type { Tx } from '../db/withBusiness.js';
 import { publicUrl } from '../storage/storage.js';
-import type { Appointment } from './Appointment.js';
+import { Appointment } from './Appointment.js';
 
 // Reciben la transacción de withBusiness: RLS filtra por negocio.
 
@@ -78,6 +78,25 @@ export function listAppointments(
 
 export async function findAppointmentView(tx: Tx, id: string) {
     return (await selectViews(tx, eq(appointments.id, id)))[0] ?? null;
+}
+
+/** Bloquea la fila, para que dos ediciones a la vez no se pisen. */
+export async function findAppointmentForUpdate(tx: Tx, id: string) {
+    const [row] = await tx.select().from(appointments).where(eq(appointments.id, id)).for('update');
+    if (!row) return null;
+    const items = await tx
+        .select({
+            id: appointmentItems.id,
+            serviceId: appointmentItems.serviceId,
+            professionalId: appointmentItems.professionalId,
+            startAt: appointmentItems.startAt,
+            endAt: appointmentItems.endAt,
+            price: appointmentItems.price,
+        })
+        .from(appointmentItems)
+        .where(eq(appointmentItems.appointmentId, id))
+        .orderBy(asc(appointmentItems.startAt));
+    return new Appointment(row.id, { ...row, items });
 }
 
 export async function saveAppointment(tx: Tx, businessId: string, appointment: Appointment) {

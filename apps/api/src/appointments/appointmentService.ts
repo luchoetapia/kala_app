@@ -6,8 +6,12 @@ import {
     appointmentsQuerySchema,
     type AppointmentView,
     chainItems,
+    type ChangeStatus,
+    changeStatusSchema,
     type CreateAppointment,
     createAppointmentSchema,
+    type UpdateAppointment,
+    updateAppointmentSchema,
 } from '@kala_app/shared';
 import { z } from 'zod';
 
@@ -20,6 +24,7 @@ import { Appointment, type AppointmentItem } from './Appointment.js';
 import {
     countActiveProfessionals,
     findActiveServices,
+    findAppointmentForUpdate,
     findAppointmentView,
     findOwnProfessionalId,
     isClientAvailable,
@@ -101,6 +106,74 @@ export async function createAppointment(ctx: Ctx, input: CreateAppointment, sour
         await saveAppointment(tx, ctx.businessId, appointment);
         return visibleTo(viewer, ctx, (await findAppointmentView(tx, appointment.id))!);
     });
+}
+
+/** null si el negocio no tiene ese turno o es de otra persona. */
+export async function updateAppointment(ctx: Ctx, id: string, input: UpdateAppointment) {
+    assertWritable(ctx);
+    const appointmentId = z.uuid().parse(id);
+    const { startAt, items, confirm, ...changes } = updateAppointmentSchema.parse(input);
+    return withBusiness(ctx.businessId, async (tx) => {
+        const viewer = await getViewer(tx, ctx);
+        const current = await findOwnForUpdate(tx, viewer, appointmentId);
+        if (!current) return null;
+        assertAllOwn(viewer, items ?? []);
+        current.assertEditable();
+
+        if (changes.clientId && changes.clientId !== current.clientId) await assertClientAvailable(tx, changes.clientId);
+        const edited = current.edit({
+            ...changes,
+            ...((startAt || items) && {
+                items: await buildItems(tx, startAt ?? current.startAt, items ?? current.items.map(keep), current.items),
+            }),
+        });
+
+        // Cambiar las notas o el precio no vuelve a avisar por un choque que ya se aceptó.
+        const moved = edited.items.filter((item) => !current.items.some((other) => sameSlot(item, other)));
+        await lockAgendas(tx, ctx.businessId, moved.map((item) => item.professionalId));
+        if (!confirm) await assertFree(tx, ctx.businessId, appointmentId, moved);
+        await saveAppointment(tx, ctx.businessId, edited);
+        return visibleTo(viewer, ctx, (await findAppointmentView(tx, appointmentId))!);
+    });
+}
+
+const keep = ({ id, serviceId, professionalId }: AppointmentItem) => ({ id, serviceId, professionalId });
+
+const sameSlot = (a: AppointmentItem, b: AppointmentItem) =>
+    a.id === b.id &&
+    a.professionalId === b.professionalId &&
+    a.startAt.getTime() === b.startAt.getTime() &&
+    a.endAt.getTime() === b.endAt.getTime();
+
+/** null si el negocio no tiene ese turno o es de otra persona. */
+export async function changeAppointmentStatus(ctx: Ctx, id: string, input: ChangeStatus) {
+    assertWritable(ctx);
+    const appointmentId = z.uuid().parse(id);
+    const { status, confirm } = changeStatusSchema.parse(input);
+    return withBusiness(ctx.businessId, async (tx) => {
+        const viewer = await getViewer(tx, ctx);
+        const current = await findOwnForUpdate(tx, viewer, appointmentId);
+        if (!current) return null;
+        // Completar y reabrir llegan con los trabajos: hasta entonces no se admiten.
+        if (status === 'completed' || current.status === 'completed') throw new ConflictError('invalid_status_change');
+        const changed = current.changeStatus(status);
+
+        // Mientras estuvo cancelado o ausente, su lugar se pudo ocupar.
+        if (current.status === 'cancelled' || current.status === 'absent') {
+            await lockAgendas(tx, ctx.businessId, changed.items.map((item) => item.professionalId));
+            if (!confirm) await assertFree(tx, ctx.businessId, appointmentId, changed.items);
+        }
+        await saveAppointment(tx, ctx.businessId, changed);
+        return visibleTo(viewer, ctx, (await findAppointmentView(tx, appointmentId))!);
+    });
+}
+
+/** null si no existe o no atiende ahí. Uno compartido lo ve, pero no lo puede modificar. */
+async function findOwnForUpdate(tx: Tx, viewer: Viewer, id: string) {
+    const appointment = await findAppointmentForUpdate(tx, id);
+    if (!appointment || !attends(viewer, appointment.items)) return null;
+    assertAllOwn(viewer, appointment.items);
+    return appointment;
 }
 
 async function assertClientAvailable(tx: Tx, clientId: string) {

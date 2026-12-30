@@ -2,7 +2,14 @@ import type { appointmentsQuerySchema } from '@kala_app/shared';
 import type { RequestHandler } from 'express';
 import type { z } from 'zod';
 
-import { createAppointment, getAppointment, getAppointments, getTeam } from './appointmentService.js';
+import {
+    changeAppointmentStatus,
+    createAppointment,
+    getAppointment,
+    getAppointments,
+    getTeam,
+    updateAppointment,
+} from './appointmentService.js';
 
 export const listAppointmentsInRange: RequestHandler = async (req, res) => {
     res.json(await getAppointments(res.locals.ctx, req.query as z.input<typeof appointmentsQuerySchema>));
@@ -20,4 +27,16 @@ export const getAppointmentById: RequestHandler<{ id: string }> = async (req, re
 
 export const postAppointment: RequestHandler = async (req, res) => {
     res.status(201).json(await createAppointment(res.locals.ctx, req.body ?? {}));
+};
+
+export const patchAppointment: RequestHandler<{ id: string }> = async (req, res) => {
+    const appointment = await updateAppointment(res.locals.ctx, req.params.id, req.body ?? {});
+    if (!appointment) return void res.status(404).json({ code: 'not_found' });
+    res.json(appointment);
+};
+
+export const putAppointmentStatus: RequestHandler<{ id: string }> = async (req, res) => {
+    const appointment = await changeAppointmentStatus(res.locals.ctx, req.params.id, req.body ?? {});
+    if (!appointment) return void res.status(404).json({ code: 'not_found' });
+    res.json(appointment);
 };

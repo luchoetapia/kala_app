@@ -390,3 +390,157 @@ describe('permisos', () => {
         expect(res.status).toBe(401);
     });
 });
+
+describe('edición', () => {
+    const patch = (id: string, body: object, ctx?: Partial<Ctx>) => request('PATCH', `/${id}`, body, ctx);
+
+    it('mover 15 minutos no choca consigo mismo', async () => {
+        const created = await create({ items: [item(ana, { price: 12000, durationMinutes: 75 }), item(ana)] });
+        const moved = await patch(created.id, { startAt: at('09:15') });
+        expect(moved.status).toBe(200);
+        expect(moved.body.items.map((i: { id: string }) => i.id)).toEqual(created.items.map((i: { id: string }) => i.id));
+        expect(moved.body.items[0]).toMatchObject({ price: 12000, endAt: at('10:30').toISOString() });
+        expect(moved.body).toMatchObject({ startAt: at('09:15').toISOString(), endAt: at('11:30').toISOString() });
+        expect((await request('GET', `/${created.id}`)).body).toEqual(moved.body);
+    });
+
+    it('moverlo sobre otro avisa', async () => {
+        await create();
+        const { id } = await create({ startAt: at('15:00') });
+        expect(await patch(id, { startAt: at('09:30') })).toMatchObject(conflict('needs_confirmation'));
+        expect((await request('GET', `/${id}`)).body.startAt).toBe(at('15:00').toISOString());
+        expect((await patch(id, { startAt: at('09:30'), confirm: true })).status).toBe(200);
+    });
+
+    it('cambiar las notas, el precio o el cliente de un turno superpuesto no avisa', async () => {
+        await create();
+        const { id, items } = await create({ startAt: at('09:30'), confirm: true });
+        const kept = { id: items[0].id, ...item() };
+        const { status, body } = await patch(id, { notes: 'Trae a su hija', clientId: tomas, items: [{ ...kept, price: 1 }] });
+        expect(status).toBe(200);
+        expect(body).toMatchObject({ notes: 'Trae a su hija', client: { id: tomas }, items: [{ price: 1 }] });
+        expect((await patch(id, { notes: null })).body.notes).toBeNull();
+    });
+
+    it('se puede mover un turno viejo, con el servicio, la profesional y el cliente dados de baja', async () => {
+        const { id, items } = await create();
+        await admin.update(services).set({ isActive: false }).where(eq(services.id, cut));
+        await admin.update(professionals).set({ isActive: false }).where(eq(professionals.id, ana));
+        await admin.update(clients).set({ isArchived: true }).where(eq(clients.id, juli));
+        expect((await patch(id, { startAt: at('12:00') })).status).toBe(200);
+        expect((await patch(id, { items: [{ id: items[0].id, ...item() }] })).status).toBe(200);
+        expect(await patch(id, { items: [{ id: items[0].id, ...item() }, item(bea)] })).toEqual(conflict('service_unavailable'));
+    });
+
+    it('agregar y quitar servicios recalcula el horario', async () => {
+        const { id, items } = await create({ items: [item(ana, { price: 9000 })] });
+        const first = { id: items[0].id, ...item() };
+        const longer = (await patch(id, { items: [item(bea, { serviceId: color }), first] })).body;
+        expect(longer.items).toMatchObject([
+            { serviceId: color, startAt: at('09:00').toISOString(), price: 40000 },
+            { id: items[0].id, startAt: at('11:00').toISOString(), price: 9000 },
+        ]);
+        expect(longer.endAt).toBe(at('12:00').toISOString());
+        const shorter = (await patch(id, { items: [first] })).body;
+        expect(shorter.items).toHaveLength(1);
+        expect(shorter.endAt).toBe(at('10:00').toISOString());
+        // Al cambiar de servicio, la duración y el precio son los del nuevo.
+        expect((await patch(id, { items: [{ ...first, serviceId: color }] })).body).toMatchObject({
+            endAt: at('11:00').toISOString(),
+            items: [{ id: items[0].id, price: 40000 }],
+        });
+    });
+
+    it('rechaza servicios que no son de ese turno, o repetidos', async () => {
+        const { id, items } = await create();
+        const other = await create({ startAt: at('15:00') });
+        const own = { id: items[0].id, ...item() };
+        for (const wrong of [[{ id: other.items[0].id, ...item() }], [own, own]]) {
+            expect(await patch(id, { items: wrong })).toMatchObject({ status: 400, body: { code: 'bad_request' } });
+        }
+        expect((await request('GET', `/${other.id}`)).body).toEqual(other);
+    });
+
+    it('un turno cancelado no se edita', async () => {
+        const { id } = await create();
+        await request('PUT', `/${id}/status`, { status: 'cancelled' });
+        expect(await patch(id, { notes: 'x' })).toEqual(conflict('appointment_closed'));
+    });
+
+    it('de otro negocio o inexistente, 404', async () => {
+        const { id } = await create();
+        expect(await patch(id, { notes: 'x' }, { businessId: B })).toEqual(NOT_FOUND);
+        expect(await request('PUT', `/${id}/status`, { status: 'cancelled' }, { businessId: B })).toEqual(NOT_FOUND);
+        expect(await patch(crypto.randomUUID(), { notes: 'x' })).toEqual(NOT_FOUND);
+        expect((await request('GET', `/${id}`)).body.status).toBe('pending');
+    });
+
+    it('dos ediciones a la vez no se pisan', async () => {
+        const { id } = await create();
+        await Promise.all([patch(id, { notes: 'Nota' }), patch(id, { clientId: tomas }), patch(id, { startAt: at('11:00') })]);
+        expect((await request('GET', `/${id}`)).body).toMatchObject({
+            notes: 'Nota',
+            client: { id: tomas },
+            startAt: at('11:00').toISOString(),
+        });
+    });
+});
+
+describe('estados', () => {
+    const change = (id: string, status: string, extra: object = {}, ctx?: Partial<Ctx>) =>
+        request('PUT', `/${id}/status`, { status, ...extra }, ctx);
+
+    it('cancelar libera el lugar y recuperarlo avisa', async () => {
+        const { id } = await create();
+        expect((await change(id, 'cancelled')).body.status).toBe('cancelled');
+        await create({ clientId: tomas });
+        const res = await change(id, 'confirmed');
+        expect(res).toMatchObject({ status: 409, body: { code: 'needs_confirmation', conflicts: [{ clientName: 'Tomás Quiroga' }] } });
+        expect((await change(id, 'confirmed', { confirm: true })).body.status).toBe('confirmed');
+    });
+
+    it('confirmar uno que ya ocupaba el lugar no avisa', async () => {
+        await create();
+        const { id } = await create({ startAt: at('09:30'), confirm: true });
+        expect((await change(id, 'confirmed')).body.status).toBe('confirmed');
+    });
+
+    it('sin confirmar se puede marcar que no vino, y deja el lugar libre', async () => {
+        const { id } = await create();
+        expect((await change(id, 'absent')).body.status).toBe('absent');
+        await create({ clientId: tomas });
+    });
+
+    it('rechaza cambios de estado que no existen', async () => {
+        const { id } = await create({ status: 'confirmed' });
+        for (const status of ['pending', 'confirmed', 'completed']) {
+            expect(await change(id, status)).toEqual(conflict('invalid_status_change'));
+        }
+        await change(id, 'cancelled');
+        expect(await change(id, 'absent')).toEqual(conflict('invalid_status_change'));
+        expect((await change(id, 'otro')).status).toBe(400);
+    });
+
+    it('una profesional no toca lo de otra', async () => {
+        const [own, shared, other] = [
+            await create({ items: [item(bea)] }),
+            await create({ startAt: at('12:00'), items: [item(bea), item(ana)] }),
+            await create({ startAt: at('15:00') }),
+        ];
+        const edit = (id: string, body: object) => request('PATCH', `/${id}`, body, beatriz);
+        expect((await edit(own.id, { notes: 'x' })).status).toBe(200);
+        expect(await edit(own.id, { items: [{ id: own.items[0].id, ...item(ana) }] })).toEqual(forbidden('not_your_appointment'));
+        expect((await change(own.id, 'confirmed', {}, beatriz)).status).toBe(200);
+        expect(await edit(shared.id, { notes: 'x' })).toEqual(forbidden('not_your_appointment'));
+        expect(await change(shared.id, 'cancelled', {}, beatriz)).toEqual(forbidden('not_your_appointment'));
+        expect(await edit(other.id, { notes: 'x' })).toEqual(NOT_FOUND);
+        expect(await change(other.id, 'cancelled', {}, beatriz)).toEqual(NOT_FOUND);
+        for (const [ctx, code] of [
+            [{ ...beatriz, isDeactivated: true }, 'professional_inactive'],
+            [{ access: { readOnly: true } as Ctx['access'] }, 'read_only'],
+        ] as const) {
+            expect(await request('PATCH', `/${own.id}`, { notes: 'x' }, ctx)).toEqual(forbidden(code));
+            expect(await change(own.id, 'cancelled', {}, ctx)).toEqual(forbidden(code));
+        }
+    });
+});
