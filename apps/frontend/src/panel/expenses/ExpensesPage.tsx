@@ -1,0 +1,141 @@
+import { type ExpenseView, monthOf } from '@kala_app/shared'
+import { useState } from 'react'
+import { Button } from '../../common/components/Button.tsx'
+import { Heading } from '../../common/components/Heading.tsx'
+import { Icon } from '../../common/components/Icon.tsx'
+import { addMonths, formatDay } from '../../common/helpers/calendar.ts'
+import { formatMoney } from '../../common/helpers/format.ts'
+import { EmptyState } from '../components/EmptyState.tsx'
+import { LoadState } from '../components/LoadState.tsx'
+import { useToday } from '../useNow.ts'
+import { usePanel } from '../usePanel.ts'
+import { CategoryFilter } from './CategoryFilter.tsx'
+import { ExpenseDetail } from './ExpenseDetail.tsx'
+import { ExpenseForm } from './ExpenseForm.tsx'
+import { summarize } from './expenseLabels.ts'
+import { ExpenseList } from './ExpenseList.tsx'
+import { PayExpenseForm } from './PayExpenseForm.tsx'
+import { useExpenses } from './useExpenses.ts'
+
+type Open = { view: 'detail' | 'pay' | 'edit'; expense: ExpenseView } | { view: 'new' }
+
+export function ExpensesPage() {
+  const { business } = usePanel()
+  const currentMonth = monthOf(useToday())
+  const [month, setMonth] = useState(currentMonth)
+  const [categoryId, setCategoryId] = useState<string | null>(null)
+  const [open, setOpen] = useState<Open | null>(null)
+  const { data, isError, isPlaceholderData, refetch } = useExpenses(month)
+
+  const { paid, pending, byCategory } = summarize(data ?? [])
+  // La elegida puede no tener gastos en otro mes.
+  const filter = byCategory.some(({ id }) => id === categoryId) ? categoryId : null
+  const shown = data?.filter(({ category }) => !filter || category.id === filter) ?? []
+  const toPay = shown.filter(({ status }) => status === 'pending')
+  const done = shown.filter(({ status }) => status === 'paid')
+
+  const monthName = formatDay(`${month}-01`, 'monthYear')
+  const move = (months: number) => setMonth(monthOf(addMonths(`${month}-01`, months)))
+  const close = () => setOpen(null)
+
+  return (
+    <div className="flex max-w-[1200px] flex-col gap-7">
+      <title>{`Gastos · ${business.name}`}</title>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <Heading as="h1" size="md">
+          Gastos
+        </Heading>
+        <Button onClick={() => setOpen({ view: 'new' })} className="max-sm:w-full">
+          Nuevo gasto
+        </Button>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <div className="-ml-2.5 flex items-center gap-1">
+          <Button variant="ghost" size="icon" aria-label="Mes anterior" onClick={() => move(-1)}>
+            <Icon name="chevronLeft" className="size-5.5" />
+          </Button>
+          <Button variant="ghost" size="icon" aria-label="Mes siguiente" onClick={() => move(1)}>
+            <Icon name="chevronRight" className="size-5.5" />
+          </Button>
+          <div aria-live="polite" className="pl-1">
+            <Heading as="h2" size="sm" className="first-letter:uppercase">
+              {monthName}
+            </Heading>
+          </div>
+          {month !== currentMonth && (
+            <Button variant="subtle" size="sm" onClick={() => setMonth(currentMonth)} className="ml-2">
+              Este mes
+            </Button>
+          )}
+        </div>
+        {!!data?.length && (
+          <dl className="flex flex-wrap gap-x-8 gap-y-1 text-lg">
+            {[
+              ['Pagado', paid],
+              ['Pendiente', pending],
+            ].map(([label, amount]) => (
+              <div key={label} className="flex gap-2.5">
+                <dt className="text-muted">{label}</dt>
+                <dd className="font-semibold tabular-nums">{formatMoney(amount as number)}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </div>
+
+      {!data && <LoadState failed={isError} message="No pudimos cargar tus gastos." onRetry={refetch} />}
+
+      {data?.length === 0 && (
+        <EmptyState
+          title={`No hay gastos en ${monthName}`}
+          text="Cargá el alquiler, la luz o lo que pagues para sostener el negocio. Lo que se repite todos los meses se carga una sola vez."
+        >
+          <Button onClick={() => setOpen({ view: 'new' })}>Cargar un gasto</Button>
+        </EmptyState>
+      )}
+
+      {!!data?.length && (
+        <div
+          aria-busy={isPlaceholderData}
+          className={`grid items-start gap-x-12 gap-y-8 transition-opacity lg:grid-cols-[minmax(0,1fr)_270px] ${isPlaceholderData ? 'opacity-50' : ''}`}
+        >
+          <div className="flex min-w-0 flex-col gap-8">
+            {toPay.length > 0 && (
+              <ExpenseList
+                title="Para pagar"
+                expenses={toPay}
+                onOpen={(expense) => setOpen({ view: 'detail', expense })}
+                onPay={(expense) => setOpen({ view: 'pay', expense })}
+              />
+            )}
+            {done.length > 0 && (
+              <ExpenseList title="Pagados" expenses={done} onOpen={(expense) => setOpen({ view: 'detail', expense })} />
+            )}
+          </div>
+          <CategoryFilter categories={byCategory} value={filter} onChange={setCategoryId} />
+        </div>
+      )}
+
+      {(open?.view === 'new' || open?.view === 'edit') && (
+        <ExpenseForm
+          expense={open.view === 'edit' ? open.expense : undefined}
+          onClose={close}
+          onSaved={(savedMonth) => {
+            setMonth(savedMonth)
+            close()
+          }}
+        />
+      )}
+      {open?.view === 'pay' && <PayExpenseForm expense={open.expense} onClose={close} />}
+      {open?.view === 'detail' && (
+        <ExpenseDetail
+          expense={open.expense}
+          onClose={close}
+          onEdit={() => setOpen({ view: 'edit', expense: open.expense })}
+          onPay={() => setOpen({ view: 'pay', expense: open.expense })}
+        />
+      )}
+    </div>
+  )
+}
