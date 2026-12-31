@@ -120,6 +120,13 @@
       "when": 1798681213566,
       "tag": "0016_past_works",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798730885703,
+      "tag": "0017_expenses",
+      "breakpoints": true
     }
   ]
 }

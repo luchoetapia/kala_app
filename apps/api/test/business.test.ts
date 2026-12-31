@@ -17,6 +17,7 @@ import { seedCatalog } from '../src/catalog/seed.js';
 import { pool } from '../src/db/client.js';
 import { businessAddons, catalogItems, catalogPrices, subscriptions } from '../src/db/schema/access.js';
 import { businesses, memberships, users } from '../src/db/schema/auth.js';
+import { expenseCategories } from '../src/db/schema/expenses.js';
 import { professionals } from '../src/db/schema/professional.js';
 import { sendEmail } from '../src/email/sendEmail.js';
 import { handleErrors } from '../src/handleErrors.js';
@@ -309,6 +310,29 @@ describe('crear negocios por la API', () => {
 
         await admin.update(subscriptions).set({ fullAccessUntil: ago(0) });
         expect(await http(cookie, '/probe', {})).toMatchObject({ status: 403, body: { code: 'read_only' } });
+    });
+
+    it('por registro o por comando, nace con sus categorías de gasto', async () => {
+        flags.openSignup = true;
+        await org(await login('bel'), 'create', data);
+        await login('ana');
+        await newBusiness('por-comando', 'ana@example.com');
+        for (const { id } of await admin.select().from(businesses)) {
+            const categories = await admin
+                .select()
+                .from(expenseCategories)
+                .where(eq(expenseCategories.businessId, id))
+                .orderBy(expenseCategories.position);
+            expect(categories.map(({ name }) => name)).toEqual([
+                'Alquiler',
+                'Servicios (luz, gas, internet)',
+                'Sueldos',
+                'Insumos',
+                'Herramientas',
+                'Otros',
+            ]);
+            expect(categories.filter(({ isSystem }) => isSystem).map(({ name }) => name)).toEqual(['Insumos']);
+        }
     });
 
     it('al contratar deja de ser prueba', async () => {

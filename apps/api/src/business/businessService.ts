@@ -6,6 +6,7 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { getCurrentPrice, getItem } from '../catalog/catalogService.js';
 import { businessAddons, subscriptions } from '../db/schema/access.js';
 import { businesses, memberships, users } from '../db/schema/auth.js';
+import { createInitialCategories } from '../expenses/initialCategories.js';
 import { slugSchema } from './businessSchema.js';
 
 // Todo este archivo usa la conexión de administración: la API no puede asignarse planes ni extras.
@@ -36,6 +37,7 @@ export function createBusiness(db: NodePgDatabase, input: NewBusiness) {
             .insert(memberships)
             .values({ id: randomUUID(), businessId: business.id, userId: owner.id, role: 'owner', createdAt });
         await setPlan(tx, { slug, planKey: input.planKey, fullAccessUntil: input.fullAccessUntil });
+        await createInitialCategories(tx, business.id);
         return business;
     });
 }
