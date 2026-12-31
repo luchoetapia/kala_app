@@ -15,7 +15,7 @@ import { usePanel } from '../usePanel.ts'
 // Lleva el negocio: al cambiar de cuenta no se ven los datos de la anterior.
 const useExpensesKey = () => ['expenses', usePanel().business.id]
 
-/** Los del mes, como 2027-01. En el actual vienen también los que quedaron sin pagar de antes. */
+/** Los del mes, como 2027-01. En el actual vienen todos los que faltan pagar. */
 export function useExpenses(month: string) {
   return useQuery({
     queryKey: [...useExpensesKey(), 'month', month],

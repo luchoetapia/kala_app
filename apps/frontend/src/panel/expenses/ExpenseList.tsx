@@ -7,13 +7,14 @@ import { expenseLine, isOverdue } from './expenseLabels.ts'
 
 type Props = {
   title: string
+  help?: string
   expenses: ExpenseView[]
   onOpen: (expense: ExpenseView) => void
   /** Sin esto no se muestra el botón. */
   onPay?: (expense: ExpenseView) => void
 }
 
-export function ExpenseList({ title, expenses, onOpen, onPay }: Props) {
+export function ExpenseList({ title, help, expenses, onOpen, onPay }: Props) {
   const today = useToday()
 
   return (
@@ -21,6 +22,7 @@ export function ExpenseList({ title, expenses, onOpen, onPay }: Props) {
       <Heading as="h3" size="sm">
         {title}
       </Heading>
+      {help && <p className="text-gray">{help}</p>}
       <ul className="border-b border-divider">
         {expenses.map((expense) => (
           <li key={expense.id} className="relative flex min-h-18 items-center gap-3 border-t border-divider py-3 sm:gap-4">

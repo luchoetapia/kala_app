@@ -8,12 +8,13 @@ type Props = {
   categories: ReturnType<typeof summarize>['byCategory']
   value: string | null
   onChange: (id: string | null) => void
+  help: string
   /** Abre la lista de categorías. */
   onEdit: () => void
 }
 
 /** Cuánto suma cada categoría en el mes. Tocar una muestra solo sus gastos. */
-export function CategoryFilter({ categories, value, onChange, onEdit }: Props) {
+export function CategoryFilter({ categories, value, onChange, help, onEdit }: Props) {
   const highest = categories[0]?.total ?? 0
 
   return (
@@ -26,7 +27,7 @@ export function CategoryFilter({ categories, value, onChange, onEdit }: Props) {
           <Icon name="edit" className="size-5.5" />
         </Button>
       </div>
-      <p className="mb-2 text-gray">Pagado y pendiente. Tocá una para filtrar.</p>
+      <p className="mb-2 text-gray">{help}</p>
       <ul className="-mx-3">
         {categories.map(({ id, name, total }) => (
           <li key={id}>

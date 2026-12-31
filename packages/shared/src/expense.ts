@@ -71,3 +71,21 @@ export const recurringExpenseSchema = z.object({
 });
 export type RecurringExpenseValues = z.infer<typeof recurringExpenseSchema>;
 export type RecurringExpenseView = RecurringExpenseValues & { id: string; category: { id: string; name: string } };
+
+/** Lo que va a haber que pagar un mes que todavía no llegó. Son solo para ver: el `id` es el del gasto fijo. */
+export function upcomingExpenses(recurring: RecurringExpenseView[], month: string): ExpenseView[] {
+    return recurring
+        .filter(({ isActive }) => isActive)
+        .map(({ id, category, description, estimatedAmount, dayOfMonth }) => ({
+            id,
+            category,
+            description,
+            amount: estimatedAmount,
+            status: 'pending' as const,
+            dueOn: dueDate(month, dayOfMonth),
+            paidOn: null,
+            method: null,
+            isEstimated: true,
+        }))
+        .sort((a, b) => a.dueOn.localeCompare(b.dueOn));
+}

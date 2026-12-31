@@ -1,4 +1,4 @@
-import type { ExpenseView, RecurringExpenseView } from '@kala_app/shared';
+import { type ExpenseView, type RecurringExpenseView, upcomingExpenses } from '@kala_app/shared';
 import { inArray } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
@@ -121,6 +121,19 @@ describe('gastos fijos', () => {
         await list('2027-06');
         await api('PATCH', `/${id}`, { isActive: true });
         expect(await dueDays('2027-06')).toEqual(['2027-02-10', '2027-06-10']);
+    });
+
+    it('lo del mes que viene se calcula con los activos, por vencimiento, sin crear nada', async () => {
+        setToday('2027-01-05');
+        await create(31, { description: 'Luz' });
+        await create(5);
+        await create(1, { description: 'Viejo', isActive: false });
+        const { body } = await api('GET');
+        expect(upcomingExpenses(body, '2027-02')).toMatchObject([
+            { description: 'Alquiler', dueOn: '2027-02-05', status: 'pending', isEstimated: true, amount: 380_000 },
+            { description: 'Luz', dueOn: '2027-02-28' },
+        ]);
+        expect(await admin.$count(expenses)).toBe(0);
     });
 
     it('con el plan vencido se consulta, pero no se crea nada', async () => {

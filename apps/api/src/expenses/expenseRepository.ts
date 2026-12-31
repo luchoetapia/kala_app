@@ -1,5 +1,5 @@
 import { dueDate, type ExpenseView, localMoment, monthOf } from '@kala_app/shared';
-import { and, asc, between, desc, eq, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, asc, between, desc, eq, isNull, or, sql } from 'drizzle-orm';
 
 import { businesses } from '../db/schema/auth.js';
 import { expenseCategories, expenses } from '../db/schema/expenses.js';
@@ -45,8 +45,8 @@ export function listExpenses(tx: Tx, month: string, today: string): Promise<Expe
                 or(
                     between(expenses.paidOn, first, last),
                     and(isPending, between(expenses.dueOn, first, last)),
-                    // Lo que quedó sin pagar de antes no se pierde de vista al cambiar de mes.
-                    month === monthOf(today) ? and(isPending, lt(expenses.dueOn, first)) : undefined,
+                    // En el mes actual, todo lo que falta pagar: lo que quedó de antes y lo que vence más adelante.
+                    month === monthOf(today) ? isPending : undefined,
                 ),
             ),
         )

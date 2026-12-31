@@ -25,7 +25,7 @@ type Props = {
   /** Uno pendiente, para editarlo. Sin esto, crea uno. */
   expense?: ExpenseView
   onClose: () => void
-  /** Con el mes donde quedó. */
+  /** Con el mes donde se ve: lo pendiente está siempre en el actual. */
   onSaved: (month: string) => void
 }
 
@@ -56,7 +56,7 @@ export function ExpenseForm({ expense, onClose, onSaved }: Props) {
       const result = updateExpenseSchema.required().safeParse({ categoryId, description, amount, dueOn })
       if (!result.success) return showErrors(result.error.issues)
       await update(expense.id, result.data)
-      return onSaved(monthOf(result.data.dueOn))
+      return onSaved(monthOf(today))
     }
 
     const result = createExpenseSchema.safeParse(
@@ -69,7 +69,7 @@ export function ExpenseForm({ expense, onClose, onSaved }: Props) {
       return showErrors([...(result.error?.issues ?? []), ...(isFuture ? [{ path: ['paidOn'] }] : [])])
     }
     await create(result.data)
-    onSaved(monthOf(isPaid ? paidOn : dueOn))
+    onSaved(monthOf(isPaid ? paidOn : today))
   })
 
   const dueInput = (

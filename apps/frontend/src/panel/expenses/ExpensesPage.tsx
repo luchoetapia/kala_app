@@ -1,4 +1,4 @@
-import { type ExpenseCategoryView, type ExpenseView, monthOf, type RecurringExpenseView } from '@kala_app/shared'
+import { type ExpenseCategoryView, type ExpenseView, monthOf, nextMonth, type RecurringExpenseView, upcomingExpenses } from '@kala_app/shared'
 import { useState } from 'react'
 import { Button } from '../../common/components/Button.tsx'
 import { Heading } from '../../common/components/Heading.tsx'
@@ -19,7 +19,7 @@ import { ExpenseList } from './ExpenseList.tsx'
 import { PayExpenseForm } from './PayExpenseForm.tsx'
 import { RecurringExpenseForm } from './RecurringExpenseForm.tsx'
 import { RecurringExpensesModal } from './RecurringExpensesModal.tsx'
-import { useExpenses } from './useExpenses.ts'
+import { useExpenses, useRecurringExpenses } from './useExpenses.ts'
 
 type Open =
   | { view: 'detail' | 'pay' | 'edit'; expense: ExpenseView }
@@ -33,7 +33,13 @@ export function ExpensesPage() {
   const [month, setMonth] = useState(currentMonth)
   const [categoryId, setCategoryId] = useState<string | null>(null)
   const [open, setOpen] = useState<Open | null>(null)
-  const { data, isError, isPlaceholderData, refetch } = useExpenses(month)
+  // El mes que viene es el último que se puede ver, y solo con los gastos fijos: se pagan cuando llega.
+  const isUpcoming = month > currentMonth
+  const expenses = useExpenses(isUpcoming ? currentMonth : month)
+  const recurring = useRecurringExpenses()
+  const { isError, refetch } = isUpcoming ? recurring : expenses
+  const isPlaceholderData = !isUpcoming && expenses.isPlaceholderData
+  const data = isUpcoming ? recurring.data && upcomingExpenses(recurring.data, month) : expenses.data
 
   const { paid, pending, byCategory } = summarize(data ?? [])
   // La elegida puede no tener gastos en otro mes.
@@ -68,7 +74,7 @@ export function ExpensesPage() {
           <Button variant="ghost" size="icon" aria-label="Mes anterior" onClick={() => move(-1)}>
             <Icon name="chevronLeft" className="size-5.5" />
           </Button>
-          <Button variant="ghost" size="icon" aria-label="Mes siguiente" onClick={() => move(1)}>
+          <Button variant="ghost" size="icon" aria-label="Mes siguiente" disabled={month >= nextMonth(currentMonth)} onClick={() => move(1)}>
             <Icon name="chevronRight" className="size-5.5" />
           </Button>
           <div aria-live="polite" className="pl-1">
@@ -84,10 +90,13 @@ export function ExpensesPage() {
         </div>
         {!!data?.length && (
           <dl className="flex flex-wrap gap-x-8 gap-y-1 text-lg">
-            {[
-              ['Pagado', paid],
-              ['Pendiente', pending],
-            ].map(([label, amount]) => (
+            {(isUpcoming
+              ? [['Estimado', pending]]
+              : [
+                  ['Pagado', paid],
+                  ['Pendiente', pending],
+                ]
+            ).map(([label, amount]) => (
               <div key={label} className="flex gap-2.5">
                 <dt className="text-muted">{label}</dt>
                 <dd className="font-semibold tabular-nums">{formatMoney(amount as number)}</dd>
@@ -99,7 +108,16 @@ export function ExpensesPage() {
 
       {!data && <LoadState failed={isError} message="No pudimos cargar tus gastos." onRetry={refetch} />}
 
-      {data?.length === 0 && (
+      {data?.length === 0 && isUpcoming && (
+        <EmptyState
+          title={`No hay gastos fijos para ${monthName}`}
+          text="Acá vas a ver lo que se repite todos los meses, como el alquiler o la luz."
+        >
+          <Button onClick={() => setOpen({ view: 'recurringForm' })}>Agregar gasto fijo</Button>
+        </EmptyState>
+      )}
+
+      {data?.length === 0 && !isUpcoming && (
         <EmptyState
           title={`No hay gastos en ${monthName}`}
           text="Cargá el alquiler, la luz o lo que pagues para sostener el negocio. Lo que se repite todos los meses se carga una sola vez."
@@ -114,7 +132,15 @@ export function ExpensesPage() {
           className={`grid items-start gap-x-12 gap-y-8 transition-opacity lg:grid-cols-[minmax(0,1fr)_270px] ${isPlaceholderData ? 'opacity-50' : ''}`}
         >
           <div className="flex min-w-0 flex-col gap-8">
-            {toPay.length > 0 && (
+            {isUpcoming && (
+              <ExpenseList
+                title="Gastos fijos"
+                help="Los vas a poder pagar cuando empiece el mes."
+                expenses={toPay}
+                onOpen={({ id }) => setOpen({ view: 'recurringForm', recurring: recurring.data?.find((each) => each.id === id) })}
+              />
+            )}
+            {!isUpcoming && toPay.length > 0 && (
               <ExpenseList
                 title="Para pagar"
                 expenses={toPay}
@@ -126,7 +152,13 @@ export function ExpensesPage() {
               <ExpenseList title="Pagados" expenses={done} onOpen={(expense) => setOpen({ view: 'detail', expense })} />
             )}
           </div>
-          <CategoryFilter categories={byCategory} value={filter} onChange={setCategoryId} onEdit={() => setOpen({ view: 'categories' })} />
+          <CategoryFilter
+            categories={byCategory}
+            value={filter}
+            onChange={setCategoryId}
+            help={isUpcoming ? 'Tocá una para filtrar.' : 'Pagado y pendiente. Tocá una para filtrar.'}
+            onEdit={() => setOpen({ view: 'categories' })}
+          />
         </div>
       )}
 

@@ -119,7 +119,7 @@ describe('/expenses', () => {
     const list = async (month: string) =>
         (await api('GET', `/?month=${month}`)).body.map((expense: ExpenseView) => expense.description);
 
-    it('los pagados van en el mes del pago y los pendientes, en el del vencimiento', async () => {
+    it('los pagados van en el mes del pago y los pendientes, en el del vencimiento y en el actual', async () => {
         setNow('2027-01-05T15:00:00Z');
         const paid = await create('Pagado', { status: 'paid', method: 'cash', paidOn: '2027-01-04' });
         expect(paid).toEqual({
@@ -135,7 +135,8 @@ describe('/expenses', () => {
         });
         await create('De enero', { dueOn: '2027-01-31' });
         await create('De febrero', { dueOn: '2027-02-01' });
-        expect(await list('2027-01')).toEqual(['De enero', 'Pagado']);
+        // En el actual está también lo que vence más adelante: la pantalla no llega a esos meses.
+        expect(await list('2027-01')).toEqual(['De enero', 'De febrero', 'Pagado']);
         expect(await list('2027-02')).toEqual(['De febrero']);
     });
 
