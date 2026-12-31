@@ -16,7 +16,7 @@ import { usePanel } from '../usePanel.ts'
 import type { Photo } from './completion.ts'
 
 /** Como llega por JSON: las fechas son texto. */
-type Json<T> = T extends Date ? string : T extends object ? { [K in keyof T]: Json<T[K]> } : T
+export type Json<T> = T extends Date ? string : T extends object ? { [K in keyof T]: Json<T[K]> } : T
 
 export type Appointment = Json<AppointmentView>
 export type AppointmentItem = Appointment['items'][number]
@@ -25,7 +25,7 @@ export type Member = Json<TeamMember>
 export type Conflict = Json<AgendaConflict>
 
 // Lleva el negocio: al cambiar de cuenta no se ven los datos de la anterior.
-const useAppointmentsKey = () => ['appointments', usePanel().business.id]
+export const useAppointmentsKey = () => ['appointments', usePanel().business.id]
 
 /** Los turnos y el equipo de esa semana, que empieza el lunes. */
 export function useWeek(monday: string) {
@@ -47,12 +47,12 @@ export function useWeek(monday: string) {
   return { appointments, team }
 }
 
-/** Muestra lo que ya trajo la agenda mientras pide la versión actual. */
-export function useAppointment(appointment: Appointment) {
+/** Con lo que ya trajo la agenda, lo muestra mientras pide la versión actual. */
+export function useAppointment(id: string, listed?: Appointment) {
   return useQuery({
-    queryKey: [...useAppointmentsKey(), 'one', appointment.id],
-    queryFn: ({ signal }) => apiService.get<Appointment>(`/appointments/${appointment.id}`, { signal }),
-    placeholderData: appointment,
+    queryKey: [...useAppointmentsKey(), 'one', id],
+    queryFn: ({ signal }) => apiService.get<Appointment>(`/appointments/${id}`, { signal }),
+    placeholderData: listed,
     // Al volver a abrirlo, lo de la agenda es más nuevo que lo que quedaría guardado.
     gcTime: 0,
   })

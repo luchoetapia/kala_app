@@ -10,10 +10,11 @@ import { useSubmit } from '../../common/helpers/useSubmit.ts'
 import { ContactMenu } from '../clients/ContactMenu.tsx'
 import { useNow } from '../useNow.ts'
 import { usePanel } from '../usePanel.ts'
-import { clientName, originLabel, PHOTO_LABELS, servicesLabel, STATUS_LABELS, whenLabel } from './appointmentLabels.ts'
+import { clientName, originLabel, photoFileName, servicesLabel, STATUS_LABELS, whenLabel } from './appointmentLabels.ts'
 import { CompletionForm } from './CompletionForm.tsx'
 import { ConflictsModal } from './ConflictsModal.tsx'
 import { PhotoThumb } from './PhotoThumb.tsx'
+import { PhotoViewer } from './PhotoViewer.tsx'
 import { type Appointment, type Conflict, conflictsOf, type Member, useAppointment, useSaveAppointment, type Work } from './useAppointments.ts'
 
 type Props = {
@@ -27,7 +28,7 @@ type Props = {
 export function AppointmentDetail({ appointment: listed, team, onClose, onEdit }: Props) {
   const { timezone } = usePanel().business
   const now = useNow()
-  const { data: appointment = listed } = useAppointment(listed)
+  const { data: appointment = listed } = useAppointment(listed.id, listed)
   const { changeStatus } = useSaveAppointment()
   const [cancelling, setCancelling] = useState(false)
   const [completing, setCompleting] = useState(false)
@@ -130,7 +131,7 @@ export function AppointmentDetail({ appointment: listed, team, onClose, onEdit }
           )}
         </ul>
         {isDone && !works && <p className="text-muted">Cargando el trabajo…</p>}
-        {isDone && works?.map((work) => <WorkSection key={work.id} work={work} title={workTitle(work)} />)}
+        {isDone && works?.map((work) => <WorkSection key={work.id} work={work} title={workTitle(work)} fileName={photoFileName(name, appointment.startAt, timezone)} />)}
         {client?.phone && (
           <div className="-my-2 flex flex-wrap items-center justify-between gap-x-5">
             <span className="text-muted">Teléfono</span>
@@ -210,8 +211,8 @@ export function AppointmentDetail({ appointment: listed, team, onClose, onEdit }
   )
 }
 
-function WorkSection({ work: { notes, photos }, title }: { work: Work; title: string }) {
-  const [enlarged, setEnlarged] = useState<Work['photos'][number] | null>(null)
+function WorkSection({ work: { notes, photos }, title, fileName }: { work: Work; title: string; fileName: string }) {
+  const [enlarged, setEnlarged] = useState<string | null>(null)
   let content: ReactNode = <p className="text-gray">Sin notas ni fotos.</p>
   if (notes || photos.length) {
     content = (
@@ -221,7 +222,7 @@ function WorkSection({ work: { notes, photos }, title }: { work: Work; title: st
           <ul className="flex flex-wrap gap-2.5">
             {photos.map((photo) => (
               <li key={photo.id}>
-                <PhotoThumb kind={photo.kind} url={photo.url} onOpen={() => setEnlarged(photo)} />
+                <PhotoThumb kind={photo.kind} url={photo.url} onOpen={() => setEnlarged(photo.id)} />
               </li>
             ))}
           </ul>
@@ -236,13 +237,7 @@ function WorkSection({ work: { notes, photos }, title }: { work: Work; title: st
         {title}
       </Heading>
       {content}
-      {enlarged?.url && (
-        <Modal title={PHOTO_LABELS[enlarged.kind]} size="lg" onClose={() => setEnlarged(null)}>
-          <div className="flex min-h-0 justify-center overflow-y-auto px-7 pb-7">
-            <img src={enlarged.url} alt={`Foto del trabajo: ${PHOTO_LABELS[enlarged.kind].toLowerCase()}`} className="rounded-xl object-contain" />
-          </div>
-        </Modal>
-      )}
+      {enlarged && <PhotoViewer photos={photos} startId={enlarged} fileName={fileName} onClose={() => setEnlarged(null)} />}
     </section>
   )
 }

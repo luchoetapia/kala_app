@@ -41,6 +41,8 @@ const DATE_STYLES = {
   yearless: { day: 'numeric', month: 'long' },
   /** enero */
   month: { month: 'long' },
+  /** enero de 2027 */
+  monthYear: { month: 'long', year: 'numeric' },
   /** 05/01/2027 */
   numeric: { day: '2-digit', month: '2-digit', year: 'numeric' },
 } satisfies Record<string, Intl.DateTimeFormatOptions>

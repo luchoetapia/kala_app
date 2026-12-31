@@ -25,6 +25,7 @@ import { ProfessionalsPage } from './panel/professionals/ProfessionalsPage.tsx'
 import { SectionPage } from './panel/SectionPage.tsx'
 import { SECTIONS } from './panel/sections.ts'
 import { ServicesPage } from './panel/services/ServicesPage.tsx'
+import { WorksPage } from './panel/works/WorksPage.tsx'
 
 // `apiService` avisa en cada intento fallido: reintentar solo repetiría el aviso.
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -32,6 +33,7 @@ const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false 
 /** Las secciones que ya tienen su pantalla. */
 const sectionPages: Record<string, ReactNode> = {
   '/panel/turnos': <AppointmentsPage />,
+  '/panel/trabajos': <WorksPage />,
   '/panel/clientes': <ClientsPage />,
   '/panel/servicios': <ServicesPage />,
   '/panel/profesionales': <ProfessionalsPage />,

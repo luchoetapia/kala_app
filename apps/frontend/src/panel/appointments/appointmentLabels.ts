@@ -1,5 +1,5 @@
 import type { AppointmentStatus, PhotoKind } from '@kala_app/shared'
-import { formatDay } from '../../common/helpers/calendar.ts'
+import { dayOf, formatDay } from '../../common/helpers/calendar.ts'
 import { formatDate, formatList, formatTime } from '../../common/helpers/format.ts'
 import { timeOffDates } from '../professionals/timeOffLabel.ts'
 import { hoursLabel } from './agenda.ts'
@@ -27,7 +27,7 @@ export const STATUS_LOOKS: Record<AppointmentStatus, string> = {
 /** En la agenda, lo confirmado se da por entendido. */
 export const statusNote = (status: AppointmentStatus) => (status === 'confirmed' ? null : STATUS_LABELS[status])
 
-export const clientName = ({ client }: Pick<Appointment, 'client'>) => client?.name ?? 'Sin cliente'
+export const clientName = ({ client }: { client: { name: string } | null }) => client?.name ?? 'Sin cliente'
 
 export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
@@ -39,8 +39,17 @@ export const timesLabel = ({ startAt, endAt }: { startAt: string; endAt: string 
   `${formatTime(new Date(startAt), timeZone)} a ${formatTime(new Date(endAt), timeZone)}`
 
 /** Martes 5 de enero, de 10:00 a 12:45 */
-export const whenLabel = (appointment: Appointment, timeZone: string) =>
+export const whenLabel = (appointment: { startAt: string; endAt: string }, timeZone: string) =>
   `${capitalize(formatDate(new Date(appointment.startAt), timeZone, 'long'))}, de ${timesLabel(appointment, timeZone)}`
+
+/** julieta-sosa-2027-01-05: sin tildes ni símbolos, para que sirva en cualquier equipo. */
+export const photoFileName = (name: string, startAt: string, timeZone: string) =>
+  `${name} ${dayOf(new Date(startAt), timeZone)}`
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-/, '')
 
 /** Del 28 de diciembre al 3 de enero */
 export function weekLabel(monday: string, sunday: string) {
