@@ -1,0 +1,75 @@
+import type { AppointmentStatus, PhotoKind } from '@kala_app/shared'
+import { formatDay } from '../../common/helpers/calendar.ts'
+import { formatDate, formatList, formatTime } from '../../common/helpers/format.ts'
+import { timeOffDates } from '../professionals/timeOffLabel.ts'
+import { hoursLabel } from './agenda.ts'
+import type { Appointment, Conflict, Member } from './useAppointments.ts'
+
+export const STATUS_LABELS: Record<AppointmentStatus, string> = {
+  pending: 'Sin confirmar',
+  confirmed: 'Confirmado',
+  completed: 'Completado',
+  cancelled: 'Cancelado',
+  absent: 'No vino',
+}
+
+export const PHOTO_LABELS: Record<PhotoKind, string> = { before: 'Antes', after: 'Después', other: 'Otra' }
+
+/** Cómo se ve en la agenda: con el color del negocio, lleno si ya se hizo y en el borde si está confirmado. */
+export const STATUS_LOOKS: Record<AppointmentStatus, string> = {
+  pending: 'border-dashed border-gray bg-white',
+  confirmed: 'border-2 border-brand-edge bg-[#ededed]',
+  completed: 'border-brand-edge bg-brand text-on-brand',
+  cancelled: 'border-line bg-white text-gray',
+  absent: 'border-line bg-white text-gray',
+}
+
+/** En la agenda, lo confirmado se da por entendido. */
+export const statusNote = (status: AppointmentStatus) => (status === 'confirmed' ? null : STATUS_LABELS[status])
+
+export const clientName = ({ client }: Pick<Appointment, 'client'>) => client?.name ?? 'Sin cliente'
+
+export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
+
+/** Color, corte y brushing */
+export const servicesLabel = (names: string[]) => formatList(names.map((name, i) => (i ? lowerFirst(name) : name)))
+
+export const timesLabel = ({ startAt, endAt }: { startAt: string; endAt: string }, timeZone: string) =>
+  `${formatTime(new Date(startAt), timeZone)} a ${formatTime(new Date(endAt), timeZone)}`
+
+/** Martes 5 de enero, de 10:00 a 12:45 */
+export const whenLabel = (appointment: Appointment, timeZone: string) =>
+  `${capitalize(formatDate(new Date(appointment.startAt), timeZone, 'long'))}, de ${timesLabel(appointment, timeZone)}`
+
+/** Del 28 de diciembre al 3 de enero */
+export function weekLabel(monday: string, sunday: string) {
+  const sameMonth = monday.slice(0, 7) === sunday.slice(0, 7)
+  return `Del ${sameMonth ? Number(monday.slice(8)) : formatDay(monday, 'yearless')} al ${formatDay(sunday, 'yearless')}`
+}
+
+export function originLabel({ source, createdAt, createdByName }: Appointment, timeZone: string) {
+  const date = formatDate(new Date(createdAt), timeZone, 'yearless')
+  if (source === 'online') return `Se reservó online el ${date}.`
+  const by = createdByName ? `Lo cargó ${createdByName}` : 'Se cargó'
+  if (source === 'walk_in') return `Atención sin turno previo. ${by} el ${date}.`
+  return `${by} el ${date}, desde ${source === 'ai' ? 'el asistente' : 'el panel'}.`
+}
+
+/** Un choque con la agenda, explicado. */
+export function conflictLabel(conflict: Conflict, name: string, member: Member | undefined, day: string, timeZone: string) {
+  const times = timesLabel(conflict, timeZone)
+  if (conflict.type === 'overlap') {
+    return { title: `${name} ya tiene un turno`, detail: `${conflict.clientName ?? 'Sin cliente'}, de ${times}.` }
+  }
+  if (conflict.type === 'time_off') {
+    const dates = timeOffDates({ id: '', reason: null, ...conflict }, timeZone)
+    return { title: `${name} no está`, detail: `Ausente ${dates}.${conflict.reason ? ` Motivo: ${conflict.reason}.` : ''}` }
+  }
+  const hours = member && hoursLabel(member, day)
+  const weekday = formatDay(day, 'day').split(' ')[0]
+  return {
+    title: hours === 'No atiende' ? `${name} no atiende los ${weekday.replace(/o$/, 'os')}` : `Queda fuera del horario de ${name}`,
+    detail: `Sería de ${times}.${hours && hours !== 'No atiende' ? ` Atiende ${lowerFirst(hours)}.` : ''}`,
+  }
+}

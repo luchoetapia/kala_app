@@ -1,4 +1,4 @@
-import { type Client, clientSchema, customValuesSchema, formatPhone, lastDayOf } from '@kala_app/shared'
+import { type Client, clientSchema, customValuesSchema, type FieldType, formatPhone, lastDayOf } from '@kala_app/shared'
 import { useState } from 'react'
 import { Alert } from '../../common/components/Alert.tsx'
 import { Button } from '../../common/components/Button.tsx'
@@ -25,7 +25,19 @@ const MESSAGES = {
   birthDay: 'Completá un día y un mes que existan, o dejá los dos vacíos.',
 }
 
-type Props = { client?: Client; onClose: () => void }
+const FIELD_MESSAGES: Partial<Record<FieldType, string>> = {
+  number: 'Poné un número, como 12 o 12,5.',
+  date: 'Poné una fecha que exista, como 05/01/2027.',
+  time: 'Poné una hora, como 09:30.',
+}
+
+type Props = {
+  client?: Client
+  /** Con lo que arranca uno nuevo. */
+  initialName?: string
+  onCreated?: (client: Client) => void
+  onClose: () => void
+}
 
 /** Con `client` lo edita; sin él, crea uno. */
 export function ClientForm(props: Props) {
@@ -52,16 +64,16 @@ function changesOf<T extends object>(values: T, saved: object): Partial<T> {
   ) as Partial<T>
 }
 
-function Fields({ client, customFields, onClose }: Props & { customFields: CustomField[] }) {
+function Fields({ client, initialName, onCreated, customFields, onClose }: Props & { customFields: CustomField[] }) {
   const withReminders = usePanel().active.access.features.includes('whatsapp_reminders')
   const { create, update } = useSaveClient()
   const [phone, setPhone] = useState(client?.phone ? formatPhone(client.phone) : '')
   const [birthDay, setBirthDay] = useState(`${client?.birthDay ?? ''}`)
   const [birthMonth, setBirthMonth] = useState(`${client?.birthMonth ?? ''}`)
   const [choices, setChoices] = useState<Record<string, Choice>>(() => (client?.customValues ?? {}) as Record<string, Choice>)
-  const { error, showErrors, formProps } = useFieldErrors({
+  const { error, clearError, showErrors, formProps } = useFieldErrors({
     ...MESSAGES,
-    ...Object.fromEntries(customFields.map(({ id }) => [id, 'Poné un número, como 12 o 12,5.'])),
+    ...Object.fromEntries(customFields.map(({ id, type }) => [id, FIELD_MESSAGES[type]])),
   })
   const samePhone = useSamePhone(useDebounced(phone), client?.id)
 
@@ -103,7 +115,7 @@ function Fields({ client, customFields, onClose }: Props & { customFields: Custo
       }
       await update(client.id, changes, 'Guardamos los cambios.')
     } else {
-      await create({ ...values.data, customValues: customValues.data })
+      onCreated?.(await create({ ...values.data, customValues: customValues.data }))
     }
     onClose()
   })
@@ -114,7 +126,7 @@ function Fields({ client, customFields, onClose }: Props & { customFields: Custo
         <Input
           label="Nombre y apellido"
           name="name"
-          defaultValue={client?.name}
+          defaultValue={client?.name ?? initialName}
           maxLength={80}
           autoComplete="off"
           error={error('name')}
@@ -175,10 +187,9 @@ function Fields({ client, customFields, onClose }: Props & { customFields: Custo
             />
             <Select
               label="Mes"
-              name="birthMonth"
               value={birthMonth}
-              onChange={(event) => changeMonth(event.target.value)}
-              options={[{ value: '', label: 'Elegí el mes' }, ...MONTHS]}
+              onChange={changeMonth}
+              options={[{ value: '', label: 'Sin elegir' }, ...MONTHS]}
             />
           </div>
           {error('birthDay') && (
@@ -200,6 +211,7 @@ function Fields({ client, customFields, onClose }: Props & { customFields: Custo
                 choice={choices[field.id]}
                 onChoose={(choice) => setChoices({ ...choices, [field.id]: choice })}
                 error={error(field.id)}
+                onEdit={() => clearError(field.id)}
               />
             ))}
           </section>

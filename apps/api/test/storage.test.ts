@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { imageSchema } from '../src/storage/image.js';
-import { publicUrl, removeImage, uploadImage } from '../src/storage/storage.js';
+import { publicUrl, removeImage, signedUrls, uploadImage } from '../src/storage/storage.js';
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const JPEG = Buffer.from([0xff, 0xd8, 0xff]);
@@ -65,5 +65,34 @@ describe('storage', () => {
     it('arma la URL pública', () => {
         expect(publicUrl('a/b.png')).toBe('https://storage.test/storage/v1/object/public/bucket-de-prueba/a/b.png');
         expect(publicUrl(null)).toBeNull();
+    });
+
+    it('las fotos privadas van a su bucket y se ven con un enlace que vence', async () => {
+        const path = await uploadImage('negocio/works', imageSchema.parse(PNG), 'private');
+        expect(`${fetchMock.mock.calls[0]![0]}`).toBe(`https://storage.test/storage/v1/object/privado-de-prueba/${path}`);
+
+        fetchMock.mockImplementation(async () =>
+            Response.json([
+                { path: 'a.png', signedURL: '/object/sign/privado-de-prueba/a.png?token=x', error: null },
+                { path: 'b.png', signedURL: null, error: 'Object not found' },
+            ]),
+        );
+        expect(await signedUrls(['a.png', 'b.png'])).toEqual(
+            new Map([['a.png', 'https://storage.test/storage/v1/object/sign/privado-de-prueba/a.png?token=x']]),
+        );
+        const [url, init] = fetchMock.mock.lastCall!;
+        expect(`${url}`).toBe('https://storage.test/storage/v1/object/sign/privado-de-prueba');
+        expect(JSON.parse(init!.body as string)).toEqual({ expiresIn: 3600, paths: ['a.png', 'b.png'] });
+    });
+
+    it('sin enlaces no falla', async () => {
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+        fetchMock.mockRejectedValue(new Error('sin red'));
+        expect(await signedUrls(['a.png'])).toEqual(new Map());
+        expect(log).toHaveBeenCalledOnce();
+        log.mockRestore();
+        fetchMock.mockClear();
+        expect(await signedUrls([])).toEqual(new Map());
+        expect(fetchMock).not.toHaveBeenCalled();
     });
 });

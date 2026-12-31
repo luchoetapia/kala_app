@@ -35,6 +35,7 @@ export default defineConfig({
             SUPABASE_URL: 'https://storage.test',
             SUPABASE_SECRET_KEY: 'clave-de-prueba',
             SUPABASE_BUCKET: 'bucket-de-prueba',
+            SUPABASE_PRIVATE_BUCKET: 'privado-de-prueba',
         },
     },
 });

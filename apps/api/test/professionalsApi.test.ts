@@ -154,15 +154,15 @@ describe('foto', () => {
         const first = await request('PUT', `/${id}/photo`, PNG);
         expect(first).toMatchObject({ status: 200, body: { id, name: 'Ana', photoUrl: `https://img/${await uploaded(0)}` } });
         expect(first.body).not.toHaveProperty('photoPath');
-        expect(vi.mocked(uploadImage).mock.calls[0]).toEqual([`${A}/professionals`, { bytes: PNG, type: 'image/png', extension: 'png' }]);
+        expect(vi.mocked(uploadImage).mock.calls[0]).toEqual([`${A}/professionals`, { bytes: PNG, type: 'image/png', extension: 'png' }, 'public']);
         expect((await request('GET', `/${id}`)).body).toEqual(first.body);
         expect((await request('GET')).body.items[0].photoUrl).toBe(first.body.photoUrl);
 
         expect((await request('PUT', `/${id}/photo`, PNG)).body.photoUrl).toBe(`https://img/${await uploaded(1)}`);
-        expect(vi.mocked(removeImage)).toHaveBeenLastCalledWith(await uploaded(0));
+        expect(vi.mocked(removeImage)).toHaveBeenLastCalledWith(await uploaded(0), 'public');
 
         expect(await request('DELETE', `/${id}/photo`)).toMatchObject({ status: 200, body: { photoUrl: null } });
-        expect(vi.mocked(removeImage)).toHaveBeenLastCalledWith(await uploaded(1));
+        expect(vi.mocked(removeImage)).toHaveBeenLastCalledWith(await uploaded(1), 'public');
     });
 
     it('editar los datos la conserva', async () => {
@@ -179,7 +179,7 @@ describe('foto', () => {
         const other = { businessId: B };
         expect(await request('PUT', `/${id}/photo`, PNG, other)).toEqual(NOT_FOUND);
         expect(await request('DELETE', `/${id}/photo`, undefined, other)).toEqual(NOT_FOUND);
-        expect(vi.mocked(removeImage).mock.calls.flat().filter(Boolean)).toEqual([await uploaded(1)]);
+        expect(vi.mocked(removeImage).mock.calls.map(([path]) => path).filter(Boolean)).toEqual([await uploaded(1)]);
         expect((await request('GET', `/${id}`)).body.photoUrl).toBe(photoUrl);
     });
 
@@ -193,7 +193,7 @@ describe('foto', () => {
 
         expect((await request('PUT', `/${id}/photo`, PNG)).status).toBe(500);
         log.mockRestore();
-        expect(vi.mocked(removeImage).mock.calls).toEqual([['ruta\0rota']]);
+        expect(vi.mocked(removeImage).mock.calls).toEqual([['ruta\0rota', 'public']]);
         expect((await request('GET', `/${id}`)).body.photoUrl).toBe(photoUrl);
     });
 

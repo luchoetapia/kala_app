@@ -21,6 +21,7 @@ const schema = z.object({
     SUPABASE_URL: z.url(),
     SUPABASE_SECRET_KEY: z.string().min(1),
     SUPABASE_BUCKET: z.string().min(1),
+    SUPABASE_PRIVATE_BUCKET: z.string().min(1),
 })
     .refine((e) => bothOrNeither(e.GOOGLE_CLIENT_ID, e.GOOGLE_CLIENT_SECRET), {
         path: ['GOOGLE_CLIENT_SECRET'],

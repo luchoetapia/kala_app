@@ -2,6 +2,7 @@ import { type ClientsQuery, normalizePhone, type Paginated } from '@kala_app/sha
 import { and, asc, desc, eq, or, type SQL, sql } from 'drizzle-orm';
 
 import { plain } from '../db/plain.js';
+import { appointments } from '../db/schema/appointments.js';
 import { clients } from '../db/schema/clients.js';
 import type { Tx } from '../db/withBusiness.js';
 import { Client } from './Client.js';
@@ -64,6 +65,11 @@ export async function saveClient(tx: Tx, businessId: string, client: Client) {
         .insert(clients)
         .values({ businessId, id, ...values })
         .onConflictDoUpdate({ target: [clients.businessId, clients.id], set: values });
+}
+
+/** Si tuvo algún turno, aunque se haya cancelado. */
+export async function hasHistory(tx: Tx, clientId: string) {
+    return (await tx.$count(appointments, eq(appointments.clientId, clientId))) > 0;
 }
 
 /** false si el negocio no tiene ese cliente. */

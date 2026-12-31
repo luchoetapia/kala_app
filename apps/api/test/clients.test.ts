@@ -9,6 +9,7 @@ import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import type { Ctx } from '../src/business/context.js';
 import { pool } from '../src/db/client.js';
+import { appointments } from '../src/db/schema/appointments.js';
 import { businesses } from '../src/db/schema/auth.js';
 import { clientsRouter } from '../src/routes/clients.js';
 import { customFieldsRouter } from '../src/routes/customFields.js';
@@ -81,6 +82,21 @@ describe('alta, edición y borrado', () => {
         const { id } = await create();
         expect((await request('DELETE', `/${id}`)).status).toBe(204);
         expect(await request('GET', `/${id}`)).toEqual(NOT_FOUND);
+    });
+
+    it('no borra a quien tiene turnos, aunque estén cancelados', async () => {
+        const { id } = await create();
+        await admin.insert(appointments).values({
+            businessId: A,
+            id: crypto.randomUUID(),
+            clientId: id,
+            startAt: new Date('2027-01-04T12:00:00Z'),
+            endAt: new Date('2027-01-04T13:00:00Z'),
+            status: 'cancelled',
+            source: 'panel',
+        });
+        expect(await request('DELETE', `/${id}`)).toEqual({ status: 409, body: { code: 'client_has_history' } });
+        expect((await request('GET', `/${id}`)).status).toBe(200);
     });
 
     it.each([

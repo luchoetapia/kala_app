@@ -25,6 +25,18 @@ export function useClients(query: ClientsQuery) {
   })
 }
 
+/** Los primeros que coinciden con lo escrito, para elegir uno. */
+export function useClientSearch(search: string) {
+  const query = { search, pageSize: 6 } as const
+  const { data, isError } = useQuery({
+    queryKey: [...useClientsKey(), 'list', query],
+    queryFn: async ({ signal }) => ({ ...(await apiService.get<Paginated<Client>>(listPath(query), { signal })), search }),
+    enabled: search.length > 1,
+    placeholderData: keepPreviousData,
+  })
+  return { data: search.length > 1 ? data : undefined, isError }
+}
+
 /** Cuántos tiene el negocio, con los archivados. Solo hace falta cuando el listado sin filtros viene vacío. */
 export function useClientCount(enabled: boolean) {
   const query = { status: 'all', pageSize: 1 } as const
@@ -66,8 +78,9 @@ export function useSaveClient() {
 
   return {
     async create(values: CreateClient) {
-      await apiService.post('/clients', values, { successMessage: `Creaste a ${values.name}.` })
+      const client = await apiService.post<Client>('/clients', values, { successMessage: `Creaste a ${values.name}.` })
       await queryClient.invalidateQueries({ queryKey })
+      return client
     },
     async update(id: string, changes: UpdateClient, successMessage: string) {
       await apiService.patch(`/clients/${id}`, changes, { successMessage })

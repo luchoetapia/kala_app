@@ -8,7 +8,11 @@ export function useFieldErrors(messages: Record<string, string>) {
   const formRef = useRef<HTMLFormElement>(null)
   const [invalid, setInvalid] = useState<PropertyKey[]>([])
 
+  const clearError = (name: string) => setInvalid((fields) => fields.filter((field) => field !== name))
+
   return {
+    /** Para los campos que no avisan solos al `<form>`: listas, fechas y horas. */
+    clearError,
     error: (field: string) => (invalid.includes(field) ? messages[field] : undefined),
     /** Los muestra y lleva al primero. */
     showErrors(issues: readonly Issue[]) {
@@ -19,9 +23,7 @@ export function useFieldErrors(messages: Record<string, string>) {
     formProps: {
       ref: formRef,
       onChange({ target }: FormEvent<HTMLFormElement>) {
-        if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement) {
-          setInvalid(invalid.filter((field) => field !== target.name))
-        }
+        if (target instanceof HTMLInputElement) clearError(target.name)
       },
     },
   }

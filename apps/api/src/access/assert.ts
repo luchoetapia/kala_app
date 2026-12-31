@@ -6,7 +6,13 @@ type WithAccess = { access: Access };
 
 export class AccessError extends Error {
     constructor(
-        readonly code: 'feature_not_available' | 'limit_reached' | 'read_only' | 'professional_inactive' | 'owner_only',
+        readonly code:
+            | 'feature_not_available'
+            | 'limit_reached'
+            | 'read_only'
+            | 'professional_inactive'
+            | 'owner_only'
+            | 'not_your_appointment',
         readonly details: { feature?: Feature; limit?: Limit; max?: number } = {},
     ) {
         super(code);

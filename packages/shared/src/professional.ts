@@ -35,7 +35,7 @@ export const scheduleSchema = z
     .refine((slots) => !slots.some((slot, i) => slots.slice(i + 1).some((other) => overlap(slot, other))), 'Hay franjas que se pisan');
 
 // Por JSON llega como texto; al editar ya es Date.
-const instantSchema = z.union([z.date(), z.iso.datetime({ offset: true }).transform((value) => new Date(value))]);
+export const instantSchema = z.union([z.date(), z.iso.datetime({ offset: true }).transform((value) => new Date(value))]);
 
 export const timeOffSchema = z
     .object({
