@@ -53,7 +53,7 @@ export function StockPage() {
   const close = () => setOpen(null)
 
   return (
-    <div className="flex max-w-[1000px] flex-col gap-7">
+    <div className="flex flex-col gap-7">
       <title>{`Stock · ${business.name}`}</title>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <Heading as="h1" size="md">
