@@ -13,6 +13,7 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { addDays } from '../../common/helpers/calendar.ts'
 import { toInstant } from '../../common/helpers/format.ts'
 import { ApiError, apiService } from '../../common/services/apiService.ts'
+import { useStockKey } from '../stock/useStock.ts'
 import { usePanel } from '../usePanel.ts'
 import type { Photo } from './completion.ts'
 
@@ -82,6 +83,7 @@ export const conflictsOf = (error: unknown) =>
 export function useSaveAppointment() {
   const queryClient = useQueryClient()
   const queryKey = useAppointmentsKey()
+  const stockKey = useStockKey()
 
   async function save(request: Promise<Appointment>) {
     const saved = await request
@@ -118,7 +120,7 @@ export function useSaveAppointment() {
       for (const [itemId, photos] of photosByItem) {
         failed += await uploadPhotos(id, works.find(({ itemIds }) => itemIds.includes(itemId))!.id, photos)
       }
-      await queryClient.invalidateQueries({ queryKey })
+      await Promise.all([queryKey, stockKey].map((key) => queryClient.invalidateQueries({ queryKey: key })))
       return failed
     },
     /** Suma a la cartera uno de antes, con sus fotos. Devuelve cuántas fallaron. */
@@ -134,7 +136,11 @@ export function useSaveAppointment() {
     },
     update: (id: string, changes: UpdateAppointment, successMessage?: string) =>
       save(apiService.patch(`/appointments/${id}`, changes, { successMessage, silent })),
-    changeStatus: (id: string, status: AppointmentStatus, successMessage: string, confirm = false) =>
-      save(apiService.put(`/appointments/${id}/status`, { status, confirm }, { successMessage, silent })),
+    async changeStatus(id: string, status: AppointmentStatus, successMessage: string, confirm = false) {
+      const saved = await save(apiService.put(`/appointments/${id}/status`, { status, confirm }, { successMessage, silent }))
+      // Al cancelar uno que se había completado, los insumos vuelven al stock.
+      await queryClient.invalidateQueries({ queryKey: stockKey })
+      return saved
+    },
   }
 }

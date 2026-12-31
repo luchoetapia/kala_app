@@ -121,6 +121,28 @@ export type SupplyView = {
     quantity: number | null;
 };
 
+/** Lo guardado, como para mandarlo de nuevo sin cambios. */
+export const toSupplyInput = ({ id, product, used, isFinished, quantity }: SupplyView): SupplyInput =>
+    used ? { id, productId: product.id, used, isFinished } : { id, productId: product.id, quantity: quantity! };
+
+/** Lo que va a quedar de un insumo al guardar un turno. Lo que ya estaba anotado en él no se descuenta de nuevo. */
+export function stockAfter(product: SupplyView['product'], saved: SupplyView[], next: SupplyInput[]) {
+    const total = (supplies: SupplyInput[]) =>
+        supplies
+            .filter(({ productId }) => productId === product.id)
+            .map(supplyChange)
+            .reduce((sum, change) => ({ quantity: sum.quantity + change.quantity, openQuantity: sum.openQuantity + change.openQuantity }), {
+                quantity: 0,
+                openQuantity: 0,
+            });
+    const before = total(saved.map(toSupplyInput));
+    const after = total(next);
+    return {
+        stock: Math.round((product.stock - before.quantity + after.quantity) * 100) / 100,
+        openCount: product.openCount - before.openQuantity + after.openQuantity,
+    };
+}
+
 export const MOVEMENT_KINDS = ['initial', 'purchase', 'use', 'loss', 'adjustment'] as const;
 export type MovementKind = (typeof MOVEMENT_KINDS)[number];
 

@@ -1,4 +1,4 @@
-import type { AppointmentView, ProductView, SupplyInput, SupplyView } from '@kala_app/shared';
+import { type AppointmentView, type ProductView, stockAfter, type SupplyInput, type SupplyView, toSupplyInput as again } from '@kala_app/shared';
 import { eq, inArray } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
@@ -114,9 +114,6 @@ async function use(turn: Turn, supplies?: SupplyInput[]) {
 }
 const container = (used: 'new' | 'open', isFinished = false, id?: string) => ({ id, productId: esmalte, used, isFinished });
 const ml = (quantity: number, id?: string) => ({ id, productId: agua, quantity });
-/** Lo que vino, como para guardarlo de nuevo sin cambios. */
-const again = ({ id, product, used, isFinished, quantity }: SupplyView): SupplyInput =>
-    used ? { id, productId: product.id, used, isFinished } : { id, productId: product.id, quantity: quantity! };
 
 describe('insumos usados al completar', () => {
     it.each([
@@ -252,6 +249,15 @@ describe('insumos usados al completar', () => {
 });
 
 const setStatus = (id: string, status: string) => api('PUT', `/${id}/status`, { status, confirm: true });
+
+it('calcula lo que va a quedar igual que como queda, sin contar dos veces lo guardado', async () => {
+    const turn = await appointment();
+    const saved = await use(turn, [container('new'), ml(10.1)]);
+    const next = [container('open', true, saved[0]!.id), container('new'), ml(20.2)];
+    const expected = saved.map(({ product }) => stockAfter(product, saved, next));
+    await use(turn, next);
+    expect(expected.map(({ stock, openCount }) => [stock, openCount])).toEqual([await stock(esmalte), await stock(agua)]);
+});
 
 describe('después de completar', () => {
     it('reabrir y completar de nuevo no descuenta dos veces', async () => {
