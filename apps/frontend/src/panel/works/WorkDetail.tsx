@@ -3,13 +3,14 @@ import { useNavigate } from 'react-router'
 import { Button } from '../../common/components/Button.tsx'
 import { Modal, ModalBody, ModalFooter } from '../../common/components/Modal.tsx'
 import { dayOf } from '../../common/helpers/calendar.ts'
-import { formatMoney } from '../../common/helpers/format.ts'
-import { clientName, photoDownloadUrl, photoFileName, whenLabel } from '../appointments/appointmentLabels.ts'
+import { formatDate, formatMoney } from '../../common/helpers/format.ts'
+import { useSubmit } from '../../common/helpers/useSubmit.ts'
+import { capitalize, clientName, photoDownloadUrl, photoFileName, whenLabel } from '../appointments/appointmentLabels.ts'
 import type { AppointmentLink } from '../appointments/AppointmentsPage.tsx'
 import { CompletionForm } from '../appointments/CompletionForm.tsx'
 import { PhotoThumb } from '../appointments/PhotoThumb.tsx'
 import { PhotoViewer } from '../appointments/PhotoViewer.tsx'
-import { useAppointment } from '../appointments/useAppointments.ts'
+import { useAppointment, useSaveAppointment } from '../appointments/useAppointments.ts'
 import { LoadState } from '../components/LoadState.tsx'
 import { usePanel } from '../usePanel.ts'
 import type { CompletedWork } from './useWorks.ts'
@@ -21,14 +22,18 @@ export function WorkDetail({ work, canEdit, onClose }: Props) {
   const navigate = useNavigate()
   const [enlarged, setEnlarged] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
-  const { notes, photos, items, isShared, appointmentId, startAt } = work
+  const [removing, setRemoving] = useState(false)
+  const { notes, photos, items, isShared, isPast, appointmentId, startAt } = work
   const name = clientName(work)
   const fileName = photoFileName(name, startAt, timezone)
 
   if (editing) return <EditWork appointmentId={appointmentId} onClose={onClose} onBack={() => setEditing(false)} />
 
+  const when = isPast ? capitalize(formatDate(new Date(startAt), timezone, 'long')) : whenLabel(work, timezone)
+  if (removing) return <RemoveWork work={work} when={when} onClose={onClose} onBack={() => setRemoving(false)} />
+
   return (
-    <Modal title={name} brand subtitle={whenLabel(work, timezone)} size="lg" onClose={onClose}>
+    <Modal title={name} brand subtitle={when} size="lg" onClose={onClose}>
       <ModalBody>
         {isShared && (
           <p className="surface-mist rounded-[14px] px-4 py-3.5">
@@ -60,33 +65,63 @@ export function WorkDetail({ work, canEdit, onClose }: Props) {
                 <p className="text-[17px] font-semibold wrap-anywhere">{serviceName}</p>
                 <p className="text-gray">{professionalName}</p>
               </div>
-              {price !== undefined && (
+              {price !== undefined && !(isPast && price === null) && (
                 <span className="font-semibold tabular-nums">{price === null ? 'A definir' : formatMoney(price)}</span>
               )}
             </li>
           ))}
         </ul>
       </ModalBody>
-      <ModalFooter>
-        <Button
-          variant="subtle"
-          onClick={() => {
-            const state: AppointmentLink = { day: dayOf(new Date(startAt), timezone), appointmentId }
-            navigate('/panel/turnos', { state })
-          }}
-        >
-          Ver turno
-        </Button>
-        {canEdit && !isShared && <Button onClick={() => setEditing(true)}>Editar trabajo</Button>}
-      </ModalFooter>
-      {enlarged && (
-        <PhotoViewer
-          photos={photos}
-          startId={enlarged}
-          fileName={fileName}
-          onClose={() => setEnlarged(null)}
-        />
+      {(!isPast || (canEdit && !isShared)) && (
+        <ModalFooter>
+          {!isPast && (
+            <Button
+              variant="subtle"
+              onClick={() => {
+                const state: AppointmentLink = { day: dayOf(new Date(startAt), timezone), appointmentId }
+                navigate('/panel/turnos', { state })
+              }}
+            >
+              Ver turno
+            </Button>
+          )}
+          {isPast && canEdit && !isShared && (
+            <Button variant="subtle" onClick={() => setRemoving(true)}>
+              Borrar
+            </Button>
+          )}
+          {canEdit && !isShared && <Button onClick={() => setEditing(true)}>Editar trabajo</Button>}
+        </ModalFooter>
       )}
+      {enlarged && <PhotoViewer photos={photos} startId={enlarged} fileName={fileName} onClose={() => setEnlarged(null)} />}
+    </Modal>
+  )
+}
+
+type RemoveProps = { work: CompletedWork; when: string; onClose: () => void; onBack: () => void }
+
+/** Solo los que se cargaron de antes: los de la agenda son parte de su turno. */
+function RemoveWork({ work, when, onClose, onBack }: RemoveProps) {
+  const { removePastWork } = useSaveAppointment()
+  const { sending, onSubmit } = useSubmit(async () => {
+    await removePastWork(work.appointmentId, work.id)
+    onClose()
+  })
+  return (
+    <Modal title="¿Borrar este trabajo?" subtitle={`${clientName(work)}, ${when.toLowerCase()}`} onClose={onClose}>
+      <ModalBody>
+        <p className="text-[17px] text-muted">Se borran también sus notas y sus fotos. No se puede deshacer.</p>
+      </ModalBody>
+      <ModalFooter>
+        <Button variant="subtle" onClick={onBack}>
+          Volver
+        </Button>
+        <form onSubmit={onSubmit}>
+          <Button type="submit" variant="danger" disabled={sending}>
+            {sending ? 'Borrando…' : 'Borrar trabajo'}
+          </Button>
+        </form>
+      </ModalFooter>
     </Modal>
   )
 }

@@ -6,6 +6,8 @@ import {
     type CompletedWork,
     MAX_PHOTOS,
     type Paginated,
+    type PastWork,
+    pastWorkSchema,
     photoKindSchema,
     worksQuerySchema,
 } from '@kala_app/shared';
@@ -17,9 +19,10 @@ import { ConflictError } from '../ConflictError.js';
 import { withBusiness } from '../db/withBusiness.js';
 import { replaceImage } from '../storage/replaceImage.js';
 import { removeImage } from '../storage/storage.js';
-import { findCommissions, saveAppointment } from './appointmentRepository.js';
-import { getAppointment } from './appointmentService.js';
-import { findOwnForUpdate, getViewer } from './viewer.js';
+import { Appointment } from './Appointment.js';
+import { findCommissions, findPastNoon, saveAppointment } from './appointmentRepository.js';
+import { assertClientAvailable, buildItems, getAppointment } from './appointmentService.js';
+import { assertAllOwn, findOwnForUpdate, getViewer } from './viewer.js';
 import { deletePhotos, deleteWorks, findWorks, listCompletedWorks, savePhoto, saveWork, toWorkViews } from './workRepository.js';
 
 /** Quien administra el negocio ve todos; cada profesional, donde atendió, aunque ya esté inactivo. */
@@ -73,6 +76,51 @@ export async function completeAppointment(ctx: Ctx, id: string, input: CompleteA
     if (!removed) return null;
     await Promise.all(removed.map((path) => removeImage(path, 'private')));
     return getAppointment(ctx, appointmentId);
+}
+
+/** Suma a la cartera un trabajo de antes: un turno ya completado que no pasa por la agenda ni genera comisión. */
+export async function createPastWork(ctx: Ctx, input: PastWork) {
+    assertWritable(ctx);
+    const { clientId, date, items, notes } = pastWorkSchema.parse(input);
+    const id = await withBusiness(ctx.businessId, async (tx) => {
+        assertAllOwn(await getViewer(tx, ctx), items);
+        const startAt = (await findPastNoon(tx, ctx.businessId, date)) ?? reject('date', 'Tiene que ser un día que ya pasó');
+        if (clientId) await assertClientAvailable(tx, clientId);
+        const appointment = Appointment.create({
+            clientId,
+            status: 'confirmed',
+            source: 'past',
+            notes: null,
+            createdBy: ctx.userId,
+            items: await buildItems(tx, startAt, items, []),
+        });
+        const work = { id: randomUUID(), notes };
+        await saveAppointment(tx, ctx.businessId, appointment);
+        await saveWork(tx, ctx.businessId, appointment.id, work);
+        // Sin porcentajes: lo que se le pagó por eso a cada quien es anterior a usar Cala.
+        const completed = appointment.complete(appointment.items.map((item) => ({ ...item, workId: work.id })), new Map());
+        await saveAppointment(tx, ctx.businessId, completed);
+        return appointment.id;
+    });
+    return (await getAppointment(ctx, id))!;
+}
+
+/** Borra un trabajo de antes con sus notas y fotos. false si el negocio no lo tiene o es de otra persona. */
+export async function removePastWork(ctx: Ctx, ids: { id: string; workId: string }) {
+    assertWritable(ctx);
+    const { id: appointmentId, workId } = z.object({ id: z.uuid(), workId: z.uuid() }).parse(ids);
+    const photos = await withBusiness(ctx.businessId, async (tx) => {
+        const current = await findOwnForUpdate(tx, await getViewer(tx, ctx), appointmentId);
+        const work = current && (await findWorks(tx, appointmentId)).find(({ id }) => id === workId);
+        if (!work) return null;
+        await saveAppointment(tx, ctx.businessId, current.removeWork(workId));
+        await deletePhotos(tx, work.photos.map(({ id }) => id));
+        await deleteWorks(tx, [workId]);
+        return work.photos;
+    });
+    if (!photos) return false;
+    await Promise.all(photos.map(({ path }) => removeImage(path, 'private')));
+    return true;
 }
 
 /** Suma una foto a un trabajo de un turno completado. null si el negocio no tiene ese trabajo o es de otra persona. */

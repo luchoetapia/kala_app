@@ -14,6 +14,7 @@ import { LoadState } from '../components/LoadState.tsx'
 import { useProfessionals } from '../professionals/useProfessionals.ts'
 import { useAllServices } from '../services/useServices.ts'
 import { usePanel } from '../usePanel.ts'
+import { PastWorkForm } from './PastWorkForm.tsx'
 import { useWorks } from './useWorks.ts'
 import { WorkCard } from './WorkCard.tsx'
 import { WorkDetail } from './WorkDetail.tsx'
@@ -36,6 +37,7 @@ export function WorksPage() {
   const [text, setText] = useState('')
   const [filters, setFilters] = useState(NO_FILTERS)
   const [page, setPage] = useState(1)
+  const [adding, setAdding] = useState(false)
   const [openId, setOpenId] = useState<string | null>(null)
   const { client, professionalId, serviceId } = filters
   const search = useDebounced(text.trim())
@@ -57,6 +59,13 @@ export function WorksPage() {
   const isEmpty = data?.total === 0 && !query?.search && !query?.clientId && !query?.professionalId && !query?.serviceId
   const open = data?.items.find(({ id }) => id === openId)
 
+  const canEdit = !active.access.readOnly && !active.isDeactivated
+  const addButton = canEdit && (
+    <Button onClick={() => setAdding(true)} className="max-sm:w-full">
+      Cargar trabajo anterior
+    </Button>
+  )
+
   function change(next: Partial<typeof filters>) {
     setFilters({ ...filters, ...next })
     setPage(1)
@@ -65,15 +74,22 @@ export function WorksPage() {
   return (
     <div className="flex flex-col gap-7">
       <title>{`Trabajos realizados · ${business.name}`}</title>
-      <Heading as="h1" size="md">
-        Trabajos realizados
-      </Heading>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <Heading as="h1" size="md">
+          Trabajos realizados
+        </Heading>
+        {data && !isEmpty && addButton}
+      </div>
 
       {!data && <LoadState failed={isError} message="No pudimos cargar los trabajos." onRetry={refetch} />}
 
       {isEmpty && (
-        <EmptyState title="Todavía no hay trabajos" text="Cada turno que completás queda acá, con sus notas y fotos.">
-          <Button to="/panel/turnos">Ir a Turnos</Button>
+        <EmptyState
+          title="Todavía no hay trabajos"
+          text={`Cada turno que completás queda acá, con sus notas y fotos.${canEdit ? ' También podés sumar los que hiciste antes de usar Cala y armar tu cartera desde el primer día.' : ''}`}
+        >
+          {addButton}
+          {!canEdit && <Button to="/panel/turnos">Ir a Turnos</Button>}
         </EmptyState>
       )}
 
@@ -140,14 +156,8 @@ export function WorksPage() {
         </>
       )}
 
-      {open && (
-        <WorkDetail
-          key={open.id}
-          work={open}
-          canEdit={!active.access.readOnly && !active.isDeactivated}
-          onClose={() => setOpenId(null)}
-        />
-      )}
+      {adding && <PastWorkForm onClose={() => setAdding(false)} />}
+      {open && <WorkDetail key={open.id} work={open} canEdit={canEdit} onClose={() => setOpenId(null)} />}
     </div>
   )
 }

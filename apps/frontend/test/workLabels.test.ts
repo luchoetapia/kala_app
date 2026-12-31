@@ -16,12 +16,15 @@ test('la tapa es el antes y el después, o la primera si falta alguna', () => {
   assert.deepEqual(ids(), [])
 })
 
+const charged = (items: ReturnType<typeof item>[], isPast = false) => chargedLabel({ items, isPast })
+
 test('lo cobrado suma lo que tiene precio y aclara cuando es solo una parte', () => {
-  assert.equal(chargedLabel([item('Ana', 45000), item('Ana', 15000)]), '$60.000')
-  assert.equal(chargedLabel([item('Ana', 45000), item('Ana', null)]), '$45.000')
-  assert.equal(chargedLabel([item('Ana', null)]), 'A definir')
-  assert.equal(chargedLabel([item('Ana', 0)]), '$0')
-  assert.equal(chargedLabel([item('Ana'), item('Bea', 15000)]), 'Lo tuyo: $15.000')
+  assert.equal(charged([item('Ana', 45000), item('Ana', 15000)]), '$60.000')
+  assert.equal(charged([item('Ana', 45000), item('Ana', null)]), '$45.000')
+  assert.equal(charged([item('Ana', null)]), 'A definir')
+  assert.equal(charged([item('Ana', 0)]), '$0')
+  assert.equal(charged([item('Ana', null)], true), null)
+  assert.equal(charged([item('Ana'), item('Bea', 15000)]), 'Lo tuyo: $15.000')
 })
 
 test('nombra a cada quien una sola vez', () => {

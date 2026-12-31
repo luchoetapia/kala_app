@@ -42,6 +42,9 @@ export const timesLabel = ({ startAt, endAt }: { startAt: string; endAt: string 
 export const whenLabel = (appointment: { startAt: string; endAt: string }, timeZone: string) =>
   `${capitalize(formatDate(new Date(appointment.startAt), timeZone, 'long'))}, de ${timesLabel(appointment, timeZone)}`
 
+export const failedPhotosLabel = (failed: number) =>
+  `Guardamos el trabajo, pero no pudimos subir ${failed === 1 ? 'una foto' : `${failed} fotos`}. Sumala${failed === 1 ? '' : 's'} de nuevo desde Editar trabajo.`
+
 /** julieta-sosa-2027-01-05: sin tildes ni símbolos, para que sirva en cualquier equipo. */
 export const photoFileName = (name: string, startAt: string, timeZone: string) =>
   `${name} ${dayOf(new Date(startAt), timeZone)}`

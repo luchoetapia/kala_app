@@ -36,9 +36,9 @@ export const appointments = pgTable(
         index('appointments_business_id_client_id_idx').on(t.businessId, t.clientId),
         check('appointments_dates_check', sql`${t.endAt} > ${t.startAt}`),
         check('appointments_status_check', sql`${t.status} in ('pending', 'confirmed', 'completed', 'cancelled', 'absent')`),
-        check('appointments_source_check', sql`${t.source} in ('panel', 'online', 'ai', 'walk_in')`),
-        // Solo quien se atiende sin turno previo puede quedar sin registrar.
-        check('appointments_client_check', sql`${t.clientId} is not null or ${t.source} = 'walk_in'`),
+        check('appointments_source_check', sql`${t.source} in ('panel', 'online', 'ai', 'walk_in', 'past')`),
+        // Quien se atiende sin turno previo puede quedar sin registrar, y de un trabajo viejo puede no saberse de quién era.
+        check('appointments_client_check', sql`${t.clientId} is not null or ${t.source} in ('walk_in', 'past')`),
         pgPolicy('appointments_own_business', { to: kalaApp, using: ownBusiness, withCheck: ownBusiness }),
     ],
 );

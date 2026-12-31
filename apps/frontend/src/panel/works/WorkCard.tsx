@@ -13,7 +13,7 @@ export function WorkCard({ work, onOpen }: { work: CompletedWork; onOpen: () => 
   const { notes, items, photos } = work
   const cover = coverPhotos(photos)
   const extra = photos.length - cover.length
-  const charged = chargedLabel(items)
+  const charged = chargedLabel(work)
   const date = formatDate(new Date(work.startAt), timezone, 'yearless')
 
   return (

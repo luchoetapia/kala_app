@@ -50,6 +50,7 @@ export async function findAgendaConflicts(
                 inArray(appointmentItems.professionalId, professionalIds),
                 inArray(appointments.status, [...OCCUPYING_STATUSES]),
                 ne(appointments.id, appointmentId),
+                ne(appointments.source, 'past'),
                 lt(appointmentItems.startAt, to),
                 gt(appointmentItems.endAt, from),
             ),

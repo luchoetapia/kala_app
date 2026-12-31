@@ -10,10 +10,15 @@ import { businesses, users } from '../src/db/schema/auth.js';
 import { clients } from '../src/db/schema/clients.js';
 import { professionals } from '../src/db/schema/professional.js';
 import { services } from '../src/db/schema/services.js';
+import { appointmentsRouter } from '../src/routes/appointments.js';
 import { worksRouter } from '../src/routes/works.js';
+import { removeImage } from '../src/storage/storage.js';
 import { requestAs } from './requestAs.js';
 
 vi.mock('../src/storage/storage.js', () => ({
+    uploadImage: vi.fn(async (folder: string) => `${folder}/${crypto.randomUUID()}.png`),
+    removeImage: vi.fn(),
+    publicUrl: (path: string | null) => path,
     signedUrls: async (paths: string[]) => new Map(paths.map((path) => [path, `https://firmada/${path}`])),
 }));
 
@@ -118,6 +123,7 @@ describe('trabajos realizados', () => {
             endAt: '2027-01-04T14:00:00.000Z',
             client: { id: juli, name: 'Julieta Sosa' },
             isShared: false,
+            isPast: false,
             items: ['Color', 'Corte'].map((serviceName) => ({
                 id: expect.any(String), serviceName, professionalName: 'Ana Ríos', price: 15000,
             })),
@@ -196,5 +202,95 @@ describe('trabajos realizados', () => {
     it('rechaza filtros inválidos', async () => {
         const { status } = await requestAs({ businessId: A, userId: OWNER }, worksRouter, 'GET', '/?clientId=1');
         expect(status).toBe(400);
+    });
+});
+
+describe('trabajos de antes', () => {
+    const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const post = (values: object = {}, ctx: Partial<Ctx> = {}) =>
+        requestAs({ businessId: A, userId: OWNER, ...ctx }, worksRouter, 'POST', '/', {
+            clientId: juli, date: '2026-08-05', items: [{ serviceId: cut, professionalId: ana }], ...values,
+        });
+    const agenda = (method: string, path: string, body?: object | Buffer, ctx: Partial<Ctx> = {}) =>
+        requestAs({ businessId: A, userId: OWNER, ...ctx }, appointmentsRouter, method, path, body);
+    const load = async (values: object = {}, ctx: Partial<Ctx> = {}) => {
+        const { status, body } = await post(values, ctx);
+        expect(status, JSON.stringify(body)).toBe(201);
+        return body as { id: string; items: { id: string; price: number | null }[]; works: { id: string }[] };
+    };
+
+    it('queda en la cartera con su día, sin inventar el precio ni generar comisión', async () => {
+        await admin.update(professionals).set({ commissionPct: 50 }).where(eq(professionals.id, ana));
+        const { id, items, works: [work] } = await load({
+            items: [{ serviceId: color, professionalId: ana, price: 30000 }, { serviceId: cut, professionalId: ana }],
+            notes: ' Balayage ',
+        });
+        expect((await get()).items).toMatchObject([{
+            id: work!.id, appointmentId: id, notes: 'Balayage', isPast: true, startAt: '2026-08-05T15:00:00.000Z',
+            client: { name: 'Julieta Sosa' }, items: [{ serviceName: 'Color', price: 30000 }, { serviceName: 'Corte', price: null }],
+        }]);
+        const pcts = async () => (await admin.select().from(appointmentItems).where(eq(appointmentItems.appointmentId, id)))
+            .map(({ commissionPct, commissionAmount }) => [commissionPct, commissionAmount]);
+        expect(await pcts()).toEqual([[null, null], [null, null]]);
+        // Corregirlo tampoco la genera.
+        const { status } = await agenda('PUT', `/${id}/completion`, {
+            items: items.map((item) => ({ id: item.id, price: 20000 })),
+            works: [{ id: work!.id, itemIds: items.map((item) => item.id), notes: 'Balayage' }],
+        });
+        expect(status).toBe(200);
+        expect(await pcts()).toEqual([[null, null], [null, null]]);
+    });
+
+    it('no aparece en la agenda, no ocupa el horario y no se puede reabrir', async () => {
+        const { id } = await load();
+        const day = `/?from=2026-08-05T03:00:00Z&to=2026-08-06T03:00:00Z`;
+        expect((await agenda('GET', day)).body).toEqual([]);
+        const same = { clientId: tomas, startAt: '2026-08-05T15:00:00Z', items: [{ serviceId: cut, professionalId: ana }] };
+        expect((await agenda('POST', '/', same)).status).toBe(201);
+        expect((await agenda('PUT', `/${id}/status`, { status: 'confirmed' })).body.code).toBe('invalid_status_change');
+    });
+
+    it('puede no tener cliente, pero no ser de un día que no llegó ni de fechas inválidas', async () => {
+        await load({ clientId: null });
+        const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }).format(new Date());
+        await load({ date: today });
+        const tomorrow = new Date(Date.parse(today) + 86_400_000).toISOString().slice(0, 10);
+        for (const date of [tomorrow, '2026-02-30', '']) expect((await post({ date })).status, date).toBe(400);
+    });
+
+    it('cada profesional carga y borra solo lo suyo', async () => {
+        expect((await post({}, beatriz)).body.code).toBe('not_your_appointment');
+        await load({ items: [{ serviceId: cut, professionalId: bea }] }, beatriz);
+        expect((await post({}, { ...beatriz, isDeactivated: true })).body.code).toBe('professional_inactive');
+        const { id, works: [work] } = await load();
+        expect((await agenda('DELETE', `/${id}/works/${work!.id}`, undefined, beatriz)).status).toBe(404);
+        expect((await agenda('DELETE', `/${id}/works/${work!.id}`, undefined, { businessId: B })).status).toBe(404);
+        expect((await get()).total).toBe(2);
+    });
+
+    it('borrarlo se lleva sus fotos y deja los demás de esa carga', async () => {
+        const { id, items, works: [work] } = await load({
+            items: [{ serviceId: color, professionalId: ana }, { serviceId: cut, professionalId: ana }],
+        });
+        await agenda('PUT', `/${id}/completion`, {
+            items: items.map((item) => ({ id: item.id, price: null })),
+            works: [{ id: work!.id, itemIds: [items[0]!.id], notes: 'uno' }, { itemIds: [items[1]!.id], notes: 'dos' }],
+        });
+        expect((await agenda('POST', `/${id}/works/${work!.id}/photos/after`, PNG)).status).toBe(201);
+        vi.mocked(removeImage).mockClear();
+        expect((await agenda('DELETE', `/${id}/works/${work!.id}`)).status).toBe(204);
+        expect(vi.mocked(removeImage).mock.calls).toEqual([[expect.stringMatching(`^${A}/works/`), 'private']]);
+        const { items: [left], total } = await get();
+        expect([left!.notes, total]).toEqual(['dos', 1]);
+        expect((await agenda('DELETE', `/${id}/works/${left!.id}`)).status).toBe(204);
+        expect((await get()).total).toBe(0);
+        expect((await agenda('DELETE', `/${id}/works/${left!.id}`)).status).toBe(404);
+    });
+
+    it('un trabajo de la agenda no se borra', async () => {
+        const id = await appointment('2027-01-04', [{ notes: 'de la agenda' }]);
+        const [work] = (await get()).items;
+        expect((await agenda('DELETE', `/${id}/works/${work!.id}`)).status).toBe(409);
+        expect((await get()).total).toBe(1);
     });
 });

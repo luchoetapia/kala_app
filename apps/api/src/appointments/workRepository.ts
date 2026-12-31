@@ -72,6 +72,7 @@ export async function listCompletedWorks(
             id: works.id,
             appointmentId: works.appointmentId,
             notes: works.notes,
+            isPast: sql<boolean>`${appointments.source} = 'past'`.as('is_past'),
             clientId: sql<string | null>`${clients.id}`.as('client_id'),
             clientName: sql<string | null>`${clients.name}`.as('client_name'),
             startAt: startAt.as('start_at'),
@@ -94,7 +95,7 @@ export async function listCompletedWorks(
                     : undefined,
             ),
         )
-        .groupBy(works.businessId, works.id, clients.businessId, clients.id)
+        .groupBy(works.businessId, works.id, appointments.businessId, appointments.id, clients.businessId, clients.id)
         .having(
             and(
                 ownerId ? sql`bool_or(${eq(appointmentItems.professionalId, ownerId)})` : undefined,
@@ -140,6 +141,7 @@ export async function listCompletedWorks(
             notes: row.notes,
             startAt: row.startAt!,
             endAt: row.endAt!,
+            isPast: row.isPast,
             client: clientId === null ? null : { id: clientId, name: clientName! },
             isShared: !!ownerId && items.some((item) => item.appointmentId === row.appointmentId && item.professionalId !== ownerId),
             items: items

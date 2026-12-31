@@ -13,6 +13,7 @@ export const MAX_PHOTOS = 20;
 /** Holgado: al juntar trabajos se suman sus notas. */
 export const MAX_WORK_NOTES = 10_000;
 
+const workNotesSchema = z.string().trim().min(1).max(MAX_WORK_NOTES).nullable();
 const idsSchema = z.array(z.uuid()).max(MAX_PHOTOS);
 
 /** Sirve para completar un turno y para editar uno ya completado. Las fotos nuevas se suben después. */
@@ -26,7 +27,7 @@ export const completeAppointmentSchema = z.object({
                 /** El que ya existía; sin esto, uno nuevo. */
                 id: z.uuid().optional(),
                 itemIds: z.array(z.uuid()).min(1).max(20),
-                notes: z.string().trim().min(1).max(MAX_WORK_NOTES).nullable(),
+                notes: workNotesSchema,
                 /** Las ya subidas que van en este trabajo. Una que no se nombra queda donde estaba. */
                 photoIds: idsSchema.default([]),
             }),
@@ -47,6 +48,19 @@ export type WorkView = {
     photos: { id: string; kind: PhotoKind; url: string | null }[];
 };
 
+/** Un trabajo que ya se hizo, para sumarlo a la cartera. Las fotos se suben después. */
+export const pastWorkSchema = z.object({
+    clientId: z.uuid().nullable(),
+    /** El día del negocio, hasta hoy. */
+    date: z.iso.date(),
+    items: z
+        .array(z.object({ serviceId: z.uuid(), professionalId: z.uuid(), price: serviceSchema.shape.price.default(null) }))
+        .min(1)
+        .max(20),
+    notes: workNotesSchema.default(null),
+});
+export type PastWork = z.input<typeof pastWorkSchema>;
+
 export const worksQuerySchema = pageSchema.extend({
     /** Busca en el nombre del cliente y las notas. */
     search: z.string().trim().max(100).default(''),
@@ -66,6 +80,8 @@ export type CompletedWork = Omit<WorkView, 'itemIds'> & {
     client: { id: string; name: string } | null;
     /** El turno tiene servicios de otra persona del equipo: quien lo mira no lo puede modificar. */
     isShared: boolean;
+    /** Se cargó para la cartera: no está en la agenda y su hora no es real. */
+    isPast: boolean;
     items: {
         id: string;
         serviceName: string;

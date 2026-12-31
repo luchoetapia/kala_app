@@ -11,10 +11,11 @@ export function coverPhotos(photos: Photos): Photos {
 }
 
 /** Lo que se cobró por el trabajo. Los precios de otra persona no vienen, así que ahí se aclara que es solo una parte. */
-export function chargedLabel(items: CompletedWork['items']) {
+export function chargedLabel({ items, isPast }: Pick<CompletedWork, 'items' | 'isPast'>) {
   const own = items.filter(({ price }) => price !== undefined)
-  if (!own.length) return null
   const priced = own.filter(({ price }) => price !== null)
+  // De uno de antes puede no saberse: ya no hay nada que definir.
+  if (!own.length || (isPast && !priced.length)) return null
   const amount = priced.length ? formatMoney(priced.reduce((sum, { price }) => sum + price!, 0)) : 'A definir'
   return own.length < items.length ? `Lo tuyo: ${amount}` : amount
 }

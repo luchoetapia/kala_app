@@ -1,6 +1,7 @@
 import { Router } from 'express';
 
 import {
+    deletePastWork,
     getAppointmentById,
     getAppointmentTeam,
     listAppointmentsInRange,
@@ -23,4 +24,5 @@ appointmentsRouter.post('/walk-in', postWalkIn);
 appointmentsRouter.patch('/:id', patchAppointment);
 appointmentsRouter.put('/:id/status', putAppointmentStatus);
 appointmentsRouter.put('/:id/completion', putCompletion);
+appointmentsRouter.delete('/:id/works/:workId', deletePastWork);
 appointmentsRouter.post('/:id/works/:workId/photos/:kind', imageBody, postWorkPhoto);

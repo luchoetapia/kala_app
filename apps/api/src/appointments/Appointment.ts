@@ -77,12 +77,22 @@ export class Appointment implements AppointmentValues {
 
     /** Al reabrir un turno completado se conservan sus trabajos; la comisión se vuelve a calcular al completarlo. */
     changeStatus(status: AppointmentStatus) {
-        if (!canChangeStatus(this.status, status)) throw new ConflictError('invalid_status_change');
+        // Uno de antes nunca estuvo en la agenda: no se puede reabrir.
+        if (this.source === 'past' || !canChangeStatus(this.status, status)) throw new ConflictError('invalid_status_change');
         const items =
             this.status === 'completed'
                 ? this.items.map((item) => ({ ...item, commissionPct: null, commissionAmount: null }))
                 : this.items;
         return new Appointment(this.id, { ...this, status, items });
+    }
+
+    /** Saca de la cartera uno de los de antes. Los de la agenda no se borran. Sin más trabajos, queda cancelado. */
+    removeWork(workId: string) {
+        if (this.source !== 'past') throw new ConflictError('invalid_status_change');
+        const others = this.items.filter((item) => item.workId !== workId);
+        return others.length
+            ? new Appointment(this.id, { ...this, items: others })
+            : new Appointment(this.id, { ...this, status: 'cancelled', items: this.items.map((item) => ({ ...item, workId: null })) });
     }
 
     /** Si ya estaba completado, corrige los precios y trabajos con el porcentaje de comisión de aquel momento. */
