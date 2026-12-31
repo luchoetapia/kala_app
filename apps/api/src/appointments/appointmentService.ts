@@ -163,7 +163,7 @@ export async function changeAppointmentStatus(ctx: Ctx, id: string, input: Chang
     });
 }
 
-async function assertClientAvailable(tx: Tx, clientId: string) {
+export async function assertClientAvailable(tx: Tx, clientId: string) {
     if (!(await isClientAvailable(tx, clientId))) throw new ConflictError('client_unavailable');
 }
 
@@ -176,7 +176,7 @@ async function assertFree(tx: Tx, businessId: string, appointmentId: string, ite
  * Los servicios con su horario. Lo que ya estaba en el turno conserva su duración y su precio, y no se controla que siga
  * activo: se tiene que poder mover un turno viejo.
  */
-async function buildItems(tx: Tx, startAt: Date, items: AppointmentItemInput[], current: AppointmentItem[]) {
+export async function buildItems(tx: Tx, startAt: Date, items: AppointmentItemInput[], current: AppointmentItem[]) {
     const ids = items.flatMap((item) => item.id ?? []);
     if (new Set(ids).size !== ids.length || ids.some((id) => !current.some((item) => item.id === id))) {
         throw new z.ZodError([{ code: 'custom', path: ['items'], message: 'Hay servicios que no son de este turno', input: ids }]);

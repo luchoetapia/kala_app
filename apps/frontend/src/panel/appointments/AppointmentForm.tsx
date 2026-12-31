@@ -127,15 +127,7 @@ function Form({ appointment, recover, walkIn, start, team, onSaved, onClose, tit
   async function save(confirm: boolean) {
     let clientId = client?.id
     if (client && !clientId) {
-      const created = await saveClient.create({
-        name: client.name,
-        phone: client.phone.trim() || null,
-        email: null,
-        birthDay: null,
-        birthMonth: null,
-        notes: null,
-        acceptsReminders: false,
-      })
+      const created = await saveClient.createQuick(client.name, client.phone)
       clientId = created.id
       // Ya existe: si el horario choca, no hay que volver a crearlo.
       setClient({ ...client, id: clientId, phone: created.phone ?? '' })

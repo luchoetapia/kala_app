@@ -8,7 +8,7 @@ import { Modal, ModalBody, ModalFooter } from '../../common/components/Modal.tsx
 import { useSubmit } from '../../common/helpers/useSubmit.ts'
 import { alertService } from '../../common/services/alertService.ts'
 import { usePanel } from '../usePanel.ts'
-import { clientName, servicesLabel, timesLabel } from './appointmentLabels.ts'
+import { clientName, failedPhotosLabel, servicesLabel, timesLabel } from './appointmentLabels.ts'
 import { type Draft, draftOf, groupsFor, type Mode, type Photo, regroup, startGrouping, toWorks, usedGroups } from './completion.ts'
 import { PhotosField } from './PhotosField.tsx'
 import { priceText, readPrice } from './rows.ts'
@@ -31,7 +31,7 @@ type Props = {
 export function CompletionForm({ appointment, onClose, onBack }: Props) {
   const { timezone } = usePanel().business
   const { complete } = useSaveAppointment()
-  const { id, items, status } = appointment
+  const { id, items, status, source } = appointment
   const isDone = status === 'completed'
   const itemIds = items.map((item) => item.id)
   const formRef = useRef<HTMLFormElement>(null)
@@ -70,9 +70,7 @@ export function CompletionForm({ appointment, onClose, onBack }: Props) {
       new Map(groups.map((group) => [itemIds[grouping.groups.indexOf(group)], draftOf(grouping, group).photos])),
     )
     if (failed) {
-      alertService.warning(
-        `Guardamos el trabajo, pero no pudimos subir ${failed === 1 ? 'una foto' : `${failed} fotos`}. Sumala${failed === 1 ? '' : 's'} de nuevo desde Editar trabajo.`,
-      )
+      alertService.warning(failedPhotosLabel(failed))
     } else {
       alertService.success(isDone ? 'Guardamos los cambios.' : `Completaste el turno de ${clientName(appointment)}.`)
     }
@@ -93,7 +91,9 @@ export function CompletionForm({ appointment, onClose, onBack }: Props) {
                 <div className="min-w-0 flex-1">
                   <p className="text-[17px] font-semibold wrap-anywhere">{item.serviceName}</p>
                   <p className="text-gray">
-                    {item.professionalName}, de {timesLabel(item, timezone)}
+                    {item.professionalName}
+                    {/* De uno de antes no se sabe la hora. */}
+                    {source !== 'past' && `, de ${timesLabel(item, timezone)}`}
                   </p>
                 </div>
                 <div className="w-37.5 flex-none">

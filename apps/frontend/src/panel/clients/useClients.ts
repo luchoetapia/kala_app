@@ -77,6 +77,18 @@ export function useSaveClient() {
   const queryKey = useClientsKey()
 
   return {
+    /** Con lo mínimo, mientras se carga otra cosa. */
+    createQuick(name: string, phone: string) {
+      return this.create({
+        name,
+        phone: phone.trim() || null,
+        email: null,
+        birthDay: null,
+        birthMonth: null,
+        notes: null,
+        acceptsReminders: false,
+      })
+    },
     async create(values: CreateClient) {
       const client = await apiService.post<Client>('/clients', values, { successMessage: `Creaste a ${values.name}.` })
       await queryClient.invalidateQueries({ queryKey })

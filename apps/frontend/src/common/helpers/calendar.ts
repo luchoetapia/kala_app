@@ -31,8 +31,8 @@ export function monthWeeks(date: string): string[][] {
   return weeks
 }
 
-/** Una fecha escrita a mano: 5/1/2027, 5-1-27 o 5/1, que es la más cercana a hoy. null si no se entiende o no existe. */
-export function parseDate(text: string, today: string): string | null {
+/** Una fecha escrita a mano: 5/1/2027, 5-1-27 o 5/1, que es la más cercana a hoy; con `isPast`, la última que pasó. null si no se entiende o no existe. */
+export function parseDate(text: string, today: string, isPast = false): string | null {
   const match = /^(\d{1,2})[/.\- ](\d{1,2})(?:[/.\- ](\d{4}|\d{2}))?$/.exec(text.trim())
   if (!match) return null
   const [, day, month, year] = match
@@ -46,6 +46,7 @@ export function parseDate(text: string, today: string): string | null {
   const thisYear = Number(today.slice(0, 4))
   return [thisYear - 1, thisYear, thisYear + 1]
     .flatMap((y) => inYear(y) ?? [])
+    .filter((date) => !isPast || date <= today)
     .reduce<string | null>((best, date) => (best && distance(best) <= distance(date) ? best : date), null)
 }
 

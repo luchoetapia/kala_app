@@ -15,6 +15,10 @@ type Props<T extends string> = FieldProps & {
   placeholder?: string
   /** Con un buscador, para listas largas. */
   searchable?: boolean
+  /** Avisa lo que se escribe en el buscador, para traer más opciones. */
+  onSearch?: (search: string) => void
+  /** Todavía están llegando. */
+  searching?: boolean
   disabled?: boolean
 }
 
@@ -25,6 +29,8 @@ export function Select<T extends string>({
   onChange,
   placeholder = 'Elegí una opción',
   searchable,
+  onSearch,
+  searching,
   disabled,
   ...field
 }: Props<T>) {
@@ -43,8 +49,13 @@ export function Select<T extends string>({
     if (isOpen) searchRef.current?.focus()
   }, [isOpen])
 
+  function changeSearch(text: string) {
+    setSearch(text)
+    onSearch?.(text)
+  }
+
   function open() {
-    setSearch('')
+    changeSearch('')
     setActive(Math.max(0, options.findIndex((option) => option.value === value)))
     setIsOpen(true)
     // Safari no le da el foco a un botón al tocarlo.
@@ -121,7 +132,7 @@ export function Select<T extends string>({
                     autoComplete="off"
                     value={search}
                     onChange={(event) => {
-                      setSearch(event.target.value)
+                      changeSearch(event.target.value)
                       setActive(0)
                     }}
                     className="h-11 w-full rounded-[10px] bg-mist pr-3 pl-10.5 text-[17px] text-ink"
@@ -137,7 +148,7 @@ export function Select<T extends string>({
                 onHover={setActive}
                 onPick={pick}
               />
-              {!shown.length && <p className="px-3 py-2.5 text-gray">Nada coincide con lo que buscás.</p>}
+              {!shown.length && <p className="px-3 py-2.5 text-gray">{searching ? 'Buscando…' : 'Nada coincide con lo que buscás.'}</p>}
             </div>
           }
         >

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useLocation } from 'react-router'
 import { Button } from '../../common/components/Button.tsx'
 import { Heading } from '../../common/components/Heading.tsx'
 import { Select } from '../../common/components/Select.tsx'
@@ -28,11 +29,16 @@ type Open =
   | { view: 'form'; appointment?: Appointment; recover?: boolean; walkIn?: boolean; time?: string; professionalId?: string }
   | { view: 'cancelled' }
 
+/** Para llegar desde otra pantalla a un turno, ya abierto. */
+export type AppointmentLink = { day: string; appointmentId: string }
+
 export function AppointmentsPage() {
   const { active, business } = usePanel()
   const isOwner = business.role === 'owner'
   const today = useToday()
-  const [day, setDay] = useState(today)
+  const link = useLocation().state as AppointmentLink | null
+  const [linkedId, setLinkedId] = useState(link?.appointmentId)
+  const [day, setDay] = useState(link?.day ?? today)
   const [chosenMode, setMode] = useState<'day' | 'week'>('day')
   const [professionalId, setProfessionalId] = useState('all')
   const [open, setOpen] = useState<Open | null>(null)
@@ -41,6 +47,12 @@ export function AppointmentsPage() {
   const mode = isWide ? chosenMode : 'day'
   const days = weekOf(mondayOf(day))
   const { appointments, team: teamQuery } = useWeek(days[0])
+
+  if (linkedId && appointments.data) {
+    const linked = appointments.data.find(({ id }) => id === linkedId)
+    setLinkedId(undefined)
+    if (linked) setOpen({ view: 'detail', appointment: linked })
+  }
 
   const team = teamQuery.data
   // La API ya le da a cada profesional solo lo suyo.

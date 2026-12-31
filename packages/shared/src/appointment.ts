@@ -10,8 +10,11 @@ import type { WorkView } from './work.js';
 export const APPOINTMENT_STATUSES = ['pending', 'confirmed', 'completed', 'cancelled', 'absent'] as const;
 export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number];
 
-/** `walk_in` es una atención sin turno previo, la única que puede no tener cliente. */
-export const APPOINTMENT_SOURCES = ['panel', 'online', 'ai', 'walk_in'] as const;
+/**
+ * `walk_in` es una atención sin turno previo y `past`, un trabajo de antes que se cargó para la cartera: pueden no tener
+ * cliente. De `past` se sabe el día, no la hora, así que no aparece en la agenda.
+ */
+export const APPOINTMENT_SOURCES = ['panel', 'online', 'ai', 'walk_in', 'past'] as const;
 export type AppointmentSource = (typeof APPOINTMENT_SOURCES)[number];
 
 /** Un turno sin confirmar también ocupa el horario. */

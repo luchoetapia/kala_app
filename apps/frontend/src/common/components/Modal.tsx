@@ -1,4 +1,5 @@
-import { type ReactNode, useEffect, useId, useRef } from 'react'
+import { type ReactNode, useId } from 'react'
+import { useDialog } from '../helpers/useDialog.ts'
 import { Button } from './Button.tsx'
 import { Heading } from './Heading.tsx'
 import { Icon } from './Icon.tsx'
@@ -22,21 +23,7 @@ type Props = {
 /** Se abre al montarla y se cierra al sacarla. En el celular sube desde abajo. Adentro van `ModalBody` y `ModalFooter`. */
 export function Modal({ title, brand, subtitle, start, size = 'md', onClose, children }: Props) {
   const titleId = useId()
-  const dialogRef = useRef<HTMLDialogElement>(null)
-  const openerRef = useRef<Element>(null)
-
-  useEffect(() => {
-    const dialog = dialogRef.current!
-    openerRef.current ??= document.activeElement
-    if (!dialog.open) dialog.showModal()
-    // El de un archivo está oculto y no recibe el foco.
-    dialog.querySelector<HTMLElement>('form input:not([type=file])')?.focus()
-
-    // Al sacarla de la página el navegador no devuelve el foco.
-    return () => {
-      if (!dialog.isConnected && openerRef.current instanceof HTMLElement) openerRef.current.focus()
-    }
-  }, [])
+  const dialogRef = useDialog()
 
   return (
     <dialog

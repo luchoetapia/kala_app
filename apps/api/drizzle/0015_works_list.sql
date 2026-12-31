@@ -1,0 +1,1 @@
+CREATE INDEX "appointment_items_business_id_work_id_idx" ON "appointment_items" USING btree ("business_id","work_id");

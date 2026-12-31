@@ -1,9 +1,9 @@
 import type { AppointmentView, TeamMember } from '@kala_app/shared';
-import { and, asc, eq, exists, gt, inArray, isNull, lt, notInArray, or, type SQL, sql } from 'drizzle-orm';
+import { and, asc, eq, exists, gt, inArray, isNull, lt, ne, notInArray, or, type SQL, sql } from 'drizzle-orm';
 
 import { plain } from '../db/plain.js';
 import { appointmentItems, appointments } from '../db/schema/appointments.js';
-import { users } from '../db/schema/auth.js';
+import { businesses, users } from '../db/schema/auth.js';
 import { clients } from '../db/schema/clients.js';
 import { professionals, professionalSchedules, timeOff } from '../db/schema/professional.js';
 import { services } from '../db/schema/services.js';
@@ -58,7 +58,7 @@ async function selectViews(tx: Tx, matches: SQL | undefined): Promise<Appointmen
     return [...views.values()];
 }
 
-/** Los que tocan ese rango, enteros aunque atienda más de una persona. */
+/** Los de la agenda que tocan ese rango, enteros aunque atienda más de una persona. */
 export function listAppointments(
     tx: Tx,
     { from, to, professionalId }: { from: Date; to: Date; professionalId?: string },
@@ -77,7 +77,10 @@ export function listAppointments(
                     ),
                 ),
         );
-    return selectViews(tx, and(lt(appointments.startAt, to), gt(appointments.endAt, from), attends || undefined));
+    return selectViews(
+        tx,
+        and(lt(appointments.startAt, to), gt(appointments.endAt, from), ne(appointments.source, 'past'), attends || undefined),
+    );
 }
 
 export async function findAppointmentView(tx: Tx, id: string) {
@@ -187,6 +190,18 @@ export async function findCommissions(tx: Tx, ids: string[]) {
         .from(professionals)
         .where(inArray(professionals.id, ids));
     return new Map(rows.map(({ id, pct }) => [id, pct]));
+}
+
+/** El mediodía de ese día en el negocio; null si todavía no llegó. */
+export async function findPastNoon(tx: Tx, businessId: string, date: string) {
+    const [row] = await tx
+        .select({
+            noon: sql<Date>`(${date}::date + time '12:00') at time zone ${businesses.timezone}`.mapWith(appointments.startAt),
+            isPast: sql<boolean>`${date}::date <= (now() at time zone ${businesses.timezone})::date`,
+        })
+        .from(businesses)
+        .where(eq(businesses.id, businessId));
+    return row!.isPast ? row!.noon : null;
 }
 
 /** Impide que lo borren hasta terminar. */

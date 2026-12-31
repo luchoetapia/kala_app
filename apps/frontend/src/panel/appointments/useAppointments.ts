@@ -4,6 +4,7 @@ import type {
   AppointmentView,
   CompleteAppointment,
   CreateAppointment,
+  PastWork,
   TeamMember,
   UpdateAppointment,
   WalkIn,
@@ -16,7 +17,7 @@ import { usePanel } from '../usePanel.ts'
 import type { Photo } from './completion.ts'
 
 /** Como llega por JSON: las fechas son texto. */
-type Json<T> = T extends Date ? string : T extends object ? { [K in keyof T]: Json<T[K]> } : T
+export type Json<T> = T extends Date ? string : T extends object ? { [K in keyof T]: Json<T[K]> } : T
 
 export type Appointment = Json<AppointmentView>
 export type AppointmentItem = Appointment['items'][number]
@@ -25,7 +26,7 @@ export type Member = Json<TeamMember>
 export type Conflict = Json<AgendaConflict>
 
 // Lleva el negocio: al cambiar de cuenta no se ven los datos de la anterior.
-const useAppointmentsKey = () => ['appointments', usePanel().business.id]
+export const useAppointmentsKey = () => ['appointments', usePanel().business.id]
 
 /** Los turnos y el equipo de esa semana, que empieza el lunes. */
 export function useWeek(monday: string) {
@@ -47,12 +48,24 @@ export function useWeek(monday: string) {
   return { appointments, team }
 }
 
-/** Muestra lo que ya trajo la agenda mientras pide la versión actual. */
-export function useAppointment(appointment: Appointment) {
+/** Quienes atienden hoy; para cada profesional, solo su ficha. */
+export function useTeam() {
   return useQuery({
-    queryKey: [...useAppointmentsKey(), 'one', appointment.id],
-    queryFn: ({ signal }) => apiService.get<Appointment>(`/appointments/${appointment.id}`, { signal }),
-    placeholderData: appointment,
+    queryKey: [...useAppointmentsKey(), 'team'],
+    queryFn({ signal }) {
+      const now = Date.now()
+      const range = `from=${new Date(now).toISOString()}&to=${new Date(now + 60_000).toISOString()}`
+      return apiService.get<Member[]>(`/appointments/team?${range}`, { signal })
+    },
+  })
+}
+
+/** Con lo que ya trajo la agenda, lo muestra mientras pide la versión actual. */
+export function useAppointment(id: string, listed?: Appointment) {
+  return useQuery({
+    queryKey: [...useAppointmentsKey(), 'one', id],
+    queryFn: ({ signal }) => apiService.get<Appointment>(`/appointments/${id}`, { signal }),
+    placeholderData: listed,
     // Al volver a abrirlo, lo de la agenda es más nuevo que lo que quedaría guardado.
     gcTime: 0,
   })
@@ -76,6 +89,20 @@ export function useSaveAppointment() {
     return saved
   }
 
+  /** Cuántas fallaron: el trabajo ya quedó guardado. */
+  async function uploadPhotos(id: string, workId: string, photos: Photo[]) {
+    let failed = 0
+    for (const { blob, kind } of photos) {
+      if (!blob) continue
+      try {
+        await apiService.post(`/appointments/${id}/works/${workId}/photos/${kind}`, blob, { silent: true, timeoutMs: 60_000 })
+      } catch {
+        failed++
+      }
+    }
+    return failed
+  }
+
   return {
     create: (values: CreateAppointment, successMessage: string) =>
       save(apiService.post('/appointments', values, { successMessage, silent })),
@@ -89,18 +116,21 @@ export function useSaveAppointment() {
       const { works = [] } = await apiService.put<Appointment>(`/appointments/${id}/completion`, values)
       let failed = 0
       for (const [itemId, photos] of photosByItem) {
-        const work = works.find(({ itemIds }) => itemIds.includes(itemId))!
-        for (const { blob, kind } of photos) {
-          if (!blob) continue
-          try {
-            await apiService.post(`/appointments/${id}/works/${work.id}/photos/${kind}`, blob, { silent: true, timeoutMs: 60_000 })
-          } catch {
-            failed++
-          }
-        }
+        failed += await uploadPhotos(id, works.find(({ itemIds }) => itemIds.includes(itemId))!.id, photos)
       }
       await queryClient.invalidateQueries({ queryKey })
       return failed
+    },
+    /** Suma a la cartera uno de antes, con sus fotos. Devuelve cuántas fallaron. */
+    async createPastWork(values: PastWork, photos: Photo[]) {
+      const { id, works } = await apiService.post<Appointment>('/works', values)
+      const failed = await uploadPhotos(id, works![0].id, photos)
+      await queryClient.invalidateQueries({ queryKey })
+      return failed
+    },
+    async removePastWork(id: string, workId: string) {
+      await apiService.delete(`/appointments/${id}/works/${workId}`, { successMessage: 'Borraste el trabajo.' })
+      await queryClient.invalidateQueries({ queryKey })
     },
     update: (id: string, changes: UpdateAppointment, successMessage?: string) =>
       save(apiService.patch(`/appointments/${id}`, changes, { successMessage, silent })),

@@ -54,3 +54,10 @@ test('parseTime', () => {
     assert.equal(parseTime(text), time, text)
   }
 })
+
+test('para algo que ya pasó, el año que falta es el último', () => {
+  assert.equal(parseDate('10/3', '2026-12-30'), '2027-03-10')
+  assert.equal(parseDate('10/3', '2026-12-30', true), '2026-03-10')
+  assert.equal(parseDate('30/12', '2026-12-30', true), '2026-12-30')
+  assert.equal(parseDate('31/12', '2026-12-30', true), '2025-12-31')
+})

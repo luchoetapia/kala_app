@@ -69,6 +69,7 @@ const icons = {
   ),
   arrowUp: <path d="M12 19V5.5M6 11l6-6 6 6" />,
   arrowDown: <path d="M12 5v13.5M6 13l6 6 6-6" />,
+  download: <path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
   chevronLeft: <path d="M14.5 6l-6 6 6 6" />,
   chevronRight: <path d="M9.5 6l6 6-6 6" />,

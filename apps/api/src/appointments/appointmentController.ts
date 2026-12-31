@@ -11,7 +11,7 @@ import {
     getTeam,
     updateAppointment,
 } from './appointmentService.js';
-import { addPhoto, completeAppointment } from './workService.js';
+import { addPhoto, completeAppointment, createPastWork, getWorks, removePastWork } from './workService.js';
 
 export const listAppointmentsInRange: RequestHandler = async (req, res) => {
     res.json(await getAppointments(res.locals.ctx, req.query as z.input<typeof appointmentsQuerySchema>));
@@ -57,4 +57,17 @@ export const postWorkPhoto: RequestHandler<{ id: string; workId: string; kind: s
     const photo = await addPhoto(res.locals.ctx, req.params, req.body);
     if (!photo) return void res.status(404).json({ code: 'not_found' });
     res.status(201).json(photo);
+};
+
+export const listWorksPage: RequestHandler = async (req, res) => {
+    res.json(await getWorks(res.locals.ctx, req.query));
+};
+
+export const postPastWork: RequestHandler = async (req, res) => {
+    res.status(201).json(await createPastWork(res.locals.ctx, req.body ?? {}));
+};
+
+export const deletePastWork: RequestHandler<{ id: string; workId: string }> = async (req, res) => {
+    if (!(await removePastWork(res.locals.ctx, req.params))) return void res.status(404).json({ code: 'not_found' });
+    res.status(204).end();
 };

@@ -9,15 +9,21 @@ import { Icon } from './Icon.tsx'
 
 const isDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value)
 
-type Props = FieldProps & TypedProps & { /** La fecha del negocio. */ today: string }
+type Props = FieldProps &
+  TypedProps & {
+    /** La fecha del negocio. */
+    today: string
+    /** Lo escrito sin año es el último que pasó, no el más cercano. */
+    isPast?: boolean
+  }
 
 /** Una fecha, 2027-01-05: se elige del almanaque o se escribe, como 5/1. */
-export function DateInput({ value, defaultValue, onChange, name, today, ...field }: Props) {
+export function DateInput({ value, defaultValue, onChange, name, today, isPast, ...field }: Props) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [open, setOpen] = useState<'mouse' | 'keyboard' | null>(null)
   const typed = useTyped(
     { value, defaultValue, onChange },
-    (text) => parseDate(text, today),
+    (text) => parseDate(text, today, isPast),
     (date) => (isDate(date) ? formatDay(date) : date),
   )
   const chosen = isDate(typed.current) ? typed.current : ''
