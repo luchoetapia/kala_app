@@ -1,4 +1,14 @@
-import type { CreateProduct, Paginated, ProductsQuery, ProductView, UpdateProduct } from '@kala_app/shared'
+import type {
+  CreateProduct,
+  DayMovements,
+  Loss,
+  Paginated,
+  ProductCount,
+  ProductsQuery,
+  ProductView,
+  RecentMovements,
+  UpdateProduct,
+} from '@kala_app/shared'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiService } from '../../common/services/apiService.ts'
 import { usePanel } from '../usePanel.ts'
@@ -31,6 +41,23 @@ export function useProduct(product: ProductView) {
   })
 }
 
+/** Los últimos 20 movimientos. */
+export function useRecentMovements(productId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [...useStockKey(), 'movements', productId],
+    queryFn: ({ signal }) => apiService.get<RecentMovements>(`/products/${productId}/movements`, { signal }),
+    enabled,
+  })
+}
+
+/** Los de un día. */
+export function useDayMovements(productId: string, day: string) {
+  return useQuery({
+    queryKey: [...useStockKey(), 'movements', productId, day],
+    queryFn: ({ signal }) => apiService.get<DayMovements>(`/products/${productId}/movements/${day}`, { signal }),
+  })
+}
+
 /** Guardan y actualizan todo lo que muestra insumos. */
 export function useSaveProduct() {
   const queryClient = useQueryClient()
@@ -47,6 +74,16 @@ export function useSaveProduct() {
       save(apiService.post<ProductView>('/products', values, { successMessage: `Creaste ${values.name}.` })),
     update: (id: string, changes: UpdateProduct) =>
       save(apiService.patch<ProductView>(`/products/${id}`, changes, { successMessage: 'Guardamos los cambios.' })),
+    lose: ({ id, name }: ProductView, loss: Loss) =>
+      save(apiService.post(`/products/${id}/losses`, loss, { successMessage: `Guardamos la pérdida de ${name}.` })),
+    voidLoss: ({ id }: ProductView, movementId: string) =>
+      save(
+        apiService.put(`/products/${id}/losses/${movementId}/void`, undefined, {
+          successMessage: 'Anulamos la pérdida. El stock volvió a sumarla.',
+        }),
+      ),
+    count: ({ id, name }: ProductView, count: ProductCount) =>
+      save(apiService.put(`/products/${id}/count`, count, { successMessage: `Corregimos el stock de ${name}.` })),
     async remove({ id, name }: ProductView) {
       await apiService.delete(`/products/${id}`, { successMessage: `Borraste ${name}.` })
       // La ficha abierta ya no existe: solo se vuelve a pedir el listado.

@@ -10,6 +10,7 @@ import { useDebounced } from '../../common/helpers/useDebounced.ts'
 import { EmptyState } from '../components/EmptyState.tsx'
 import { LoadState } from '../components/LoadState.tsx'
 import { usePanel } from '../usePanel.ts'
+import { LossForm } from './LossForm.tsx'
 import { ProductDetail } from './ProductDetail.tsx'
 import { ProductForm } from './ProductForm.tsx'
 import { ProductList } from './ProductList.tsx'
@@ -29,7 +30,7 @@ const NOTHING: Record<ProductStatus, string> = {
   inactive: 'No hay insumos inactivos.',
 }
 
-type Open = { view: 'detail'; product: ProductView } | { view: 'form'; product?: ProductView }
+type Open = { view: 'detail'; product: ProductView } | { view: 'form'; product?: ProductView } | { view: 'loss' }
 
 export function StockPage() {
   const { business } = usePanel()
@@ -61,6 +62,9 @@ export function StockPage() {
           <div className="flex flex-wrap gap-3 max-sm:w-full">
             <Button variant="subtle" onClick={() => setOpen({ view: 'form' })} className="max-sm:flex-1">
               Nuevo insumo
+            </Button>
+            <Button variant="subtle" onClick={() => setOpen({ view: 'loss' })} className="max-sm:flex-1">
+              Cargar pérdida
             </Button>
           </div>
         )}
@@ -126,6 +130,7 @@ export function StockPage() {
         />
       )}
       {open?.view === 'form' && <ProductForm product={open.product} onClose={close} onSaved={close} />}
+      {open?.view === 'loss' && <LossForm onClose={close} onDone={close} />}
     </div>
   )
 }
