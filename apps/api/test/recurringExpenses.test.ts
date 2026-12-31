@@ -56,17 +56,16 @@ async function create(dayOfMonth: number, change: object = {}) {
 }
 
 describe('gastos fijos', () => {
-    it('empieza este mes si el día no pasó; si no, el que viene', async () => {
+    it('empieza siempre este mes, aunque el día ya haya pasado', async () => {
         setToday('2027-01-05');
         await create(10);
         await create(5);
         await create(3);
         expect((await list('2027-01')).body).toMatchObject([
-            { dueOn: '2027-01-05', status: 'pending', isEstimated: true, amount: 380_000, category: { id: rent, name: 'Alquiler' } },
+            { dueOn: '2027-01-03', status: 'pending', isEstimated: true, amount: 380_000, category: { id: rent, name: 'Alquiler' } },
+            { dueOn: '2027-01-05' },
             { dueOn: '2027-01-10' },
         ]);
-        setToday('2027-02-01');
-        expect((await dueDays('2027-02')).filter((day) => day! > '2027-02-01')).toEqual(['2027-02-03', '2027-02-05', '2027-02-10']);
     });
 
     it('el día 31 vence el último de cada mes', async () => {
@@ -118,7 +117,7 @@ describe('gastos fijos', () => {
         expect(await dueDays('2027-02')).toEqual(['2027-02-10']);
 
         await api('PATCH', `/${id}`, { isActive: false });
-        setToday('2027-06-05');
+        setToday('2027-06-15');
         await list('2027-06');
         await api('PATCH', `/${id}`, { isActive: true });
         expect(await dueDays('2027-06')).toEqual(['2027-02-10', '2027-06-10']);
