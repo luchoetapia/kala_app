@@ -15,6 +15,7 @@ import { getMe } from './routes/me.js';
 import { professionalsRouter } from './routes/professionals.js';
 import { servicesRouter } from './routes/services.js';
 import { postTerms } from './routes/terms.js';
+import { worksRouter } from './routes/works.js';
 
 export function createApp() {
     const app = express();
@@ -38,6 +39,7 @@ export function createApp() {
     app.use('/custom-fields', requireBusiness, customFieldsRouter);
     app.use('/professionals', requireBusiness, professionalsRouter);
     app.use('/services', requireBusiness, servicesRouter);
+    app.use('/works', requireBusiness, worksRouter);
 
     app.use(handleErrors);
 

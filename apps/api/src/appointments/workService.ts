@@ -1,6 +1,14 @@
 import { randomUUID } from 'node:crypto';
 
-import { type CompleteAppointment, completeAppointmentSchema, MAX_PHOTOS, photoKindSchema } from '@kala_app/shared';
+import {
+    type CompleteAppointment,
+    completeAppointmentSchema,
+    type CompletedWork,
+    MAX_PHOTOS,
+    type Paginated,
+    photoKindSchema,
+    worksQuerySchema,
+} from '@kala_app/shared';
 import { z } from 'zod';
 
 import { assertWritable } from '../access/assert.js';
@@ -12,7 +20,18 @@ import { removeImage } from '../storage/storage.js';
 import { findCommissions, saveAppointment } from './appointmentRepository.js';
 import { getAppointment } from './appointmentService.js';
 import { findOwnForUpdate, getViewer } from './viewer.js';
-import { deletePhotos, deleteWorks, findWorks, savePhoto, saveWork } from './workRepository.js';
+import { deletePhotos, deleteWorks, findWorks, listCompletedWorks, savePhoto, saveWork, toWorkViews } from './workRepository.js';
+
+/** Quien administra el negocio ve todos; cada profesional, donde atendió, aunque ya esté inactivo. */
+export async function getWorks(ctx: Ctx, query: z.input<typeof worksQuerySchema>): Promise<Paginated<CompletedWork>> {
+    const filters = worksQuerySchema.parse(query);
+    const found = await withBusiness(ctx.businessId, async (tx) => {
+        const viewer = await getViewer(tx, ctx);
+        return viewer === null ? null : listCompletedWorks(tx, filters, viewer === 'all' ? undefined : viewer);
+    });
+    // Los enlaces se piden afuera, como en la ficha del turno.
+    return found ? { items: await toWorkViews(found.items), total: found.total } : { items: [], total: 0 };
+}
 
 /** Completa el turno, o corrige uno ya completado. null si el negocio no tiene ese turno o es de otra persona. */
 export async function completeAppointment(ctx: Ctx, id: string, input: CompleteAppointment) {

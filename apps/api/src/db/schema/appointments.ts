@@ -138,6 +138,7 @@ export const appointmentItems = pgTable(
         }),
         index('appointment_items_business_id_professional_id_start_at_idx').on(t.businessId, t.professionalId, t.startAt),
         index('appointment_items_business_id_appointment_id_idx').on(t.businessId, t.appointmentId),
+        index('appointment_items_business_id_work_id_idx').on(t.businessId, t.workId),
         check('appointment_items_dates_check', sql`${t.endAt} > ${t.startAt}`),
         check('appointment_items_price_check', sql`${t.price} >= 0`),
         check('appointment_items_commission_check', sql`${t.commissionPct} between 0 and 100 and ${t.commissionAmount} >= 0`),

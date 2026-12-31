@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { pageSchema } from './pagination.js';
 import { serviceSchema } from './service.js';
 
 export const PHOTO_KINDS = ['before', 'after', 'other'] as const;
@@ -44,4 +45,32 @@ export type WorkView = {
     itemIds: string[];
     /** `url` vence en una hora; null si no se pudo generar. */
     photos: { id: string; kind: PhotoKind; url: string | null }[];
+};
+
+export const worksQuerySchema = pageSchema.extend({
+    /** Busca en el nombre del cliente y las notas. */
+    search: z.string().trim().max(100).default(''),
+    clientId: z.uuid().optional(),
+    /** Con `serviceId`, los que esa persona hizo de ese servicio. */
+    professionalId: z.uuid().optional(),
+    serviceId: z.uuid().optional(),
+});
+export type WorksQuery = z.output<typeof worksQuerySchema>;
+
+/** Un trabajo de un turno completado, para el listado de todos. */
+export type CompletedWork = Omit<WorkView, 'itemIds'> & {
+    appointmentId: string;
+    /** De sus servicios: el turno puede tener más. */
+    startAt: Date;
+    endAt: Date;
+    client: { id: string; name: string } | null;
+    /** El turno tiene servicios de otra persona del equipo: quien lo mira no lo puede modificar. */
+    isShared: boolean;
+    items: {
+        id: string;
+        serviceName: string;
+        professionalName: string;
+        /** null es "a definir"; no viene si lo atendió otra persona del equipo. */
+        price?: number | null;
+    }[];
 };
