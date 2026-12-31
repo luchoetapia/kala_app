@@ -11,6 +11,8 @@ import { appointmentsRouter } from './routes/appointments.js';
 import { businessRouter } from './routes/business.js';
 import { clientsRouter } from './routes/clients.js';
 import { customFieldsRouter } from './routes/customFields.js';
+import { expenseCategoriesRouter } from './routes/expenseCategories.js';
+import { expensesRouter } from './routes/expenses.js';
 import { getMe } from './routes/me.js';
 import { professionalsRouter } from './routes/professionals.js';
 import { servicesRouter } from './routes/services.js';
@@ -37,6 +39,8 @@ export function createApp() {
     app.use('/business', requireBusiness, businessRouter);
     app.use('/clients', requireBusiness, clientsRouter);
     app.use('/custom-fields', requireBusiness, customFieldsRouter);
+    app.use('/expense-categories', requireBusiness, expenseCategoriesRouter);
+    app.use('/expenses', requireBusiness, expensesRouter);
     app.use('/professionals', requireBusiness, professionalsRouter);
     app.use('/services', requireBusiness, servicesRouter);
     app.use('/works', requireBusiness, worksRouter);
