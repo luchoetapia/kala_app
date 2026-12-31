@@ -28,7 +28,7 @@ export const postProduct: RequestHandler = async (req, res) => {
 };
 
 export const patchProduct: RequestHandler<{ id: string }> = async (req, res) => {
-    const product = await editProduct(res.locals.ctx, req.params.id, req.body);
+    const product = await editProduct(res.locals.ctx, req.params.id, req.body ?? {});
     if (!product) return void res.status(404).json({ code: 'not_found' });
     res.json(product);
 };
@@ -39,7 +39,7 @@ export const deleteProductById: RequestHandler<{ id: string }> = async (req, res
 };
 
 export const postProductLoss: RequestHandler<{ id: string }> = async (req, res) => {
-    const product = await loseProduct(res.locals.ctx, req.params.id, req.body);
+    const product = await loseProduct(res.locals.ctx, req.params.id, req.body ?? {});
     if (!product) return void res.status(404).json({ code: 'not_found' });
     res.json(product);
 };
@@ -51,7 +51,7 @@ export const putProductLossVoid: RequestHandler<{ id: string; movementId: string
 };
 
 export const putProductCount: RequestHandler<{ id: string }> = async (req, res) => {
-    const product = await countProduct(res.locals.ctx, req.params.id, req.body);
+    const product = await countProduct(res.locals.ctx, req.params.id, req.body ?? {});
     if (!product) return void res.status(404).json({ code: 'not_found' });
     res.json(product);
 };

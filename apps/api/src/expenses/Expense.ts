@@ -16,6 +16,7 @@ import { ConflictError } from '../ConflictError.js';
 export type ExpenseValues = {
     categoryId: string;
     recurringExpenseId: string | null;
+    purchaseId: string | null;
     period: string | null;
     description: string;
     amount: number;
@@ -36,9 +37,10 @@ export class Expense {
         readonly values: ExpenseValues,
     ) {}
 
-    static create(input: CreateExpense, createdBy: string) {
+    static create(input: CreateExpense, createdBy: string, purchaseId: string | null = null) {
         return new Expense(randomUUID(), {
             recurringExpenseId: null,
+            purchaseId,
             period: null,
             dueOn: null,
             paidOn: null,
@@ -57,7 +59,14 @@ export class Expense {
 
     pay(payment: PayExpense) {
         this.assertPending();
-        return new Expense(this.id, { ...this.values, ...payExpenseSchema.parse(payment), status: 'paid' });
+        const { amount, ...paid } = payExpenseSchema.parse(payment);
+        // El de una compra cuesta lo que costó la compra.
+        return new Expense(this.id, {
+            ...this.values,
+            ...paid,
+            amount: this.values.purchaseId ? this.values.amount : amount,
+            status: 'paid',
+        });
     }
 
     void(voidedBy: string) {

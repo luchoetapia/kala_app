@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { amountSchema, PAYMENT_METHODS } from './expense.js';
 import { pageSchema } from './pagination.js';
 
 /** `container`: un envase alcanza para varios trabajos, y se cuentan los nuevos y los empezados. `amount`: un solo número. */
@@ -109,3 +110,19 @@ export type MovementView = {
 export type RecentMovements = { items: MovementView[]; hasMore: boolean };
 /** Los de un día, y el anterior que tenga alguno. */
 export type DayMovements = { items: MovementView[]; previousDate: string | null };
+
+export const createPurchaseSchema = (tracking: ProductTracking) =>
+    z.object({
+        productId: z.uuid(),
+        /** Por envase, entran como nuevos. */
+        quantity: quantitySchema(tracking).positive(),
+        totalCost: amountSchema,
+        purchasedOn: z.iso.date(),
+        /** El nombre. Si es nuevo, se crea. */
+        supplier: z.string().trim().min(1).max(80).nullable(),
+        payment: z.discriminatedUnion('status', [
+            z.object({ status: z.literal('paid'), method: z.enum(PAYMENT_METHODS) }),
+            z.object({ status: z.literal('pending'), dueOn: z.iso.date() }),
+        ]),
+    });
+export type CreatePurchase = z.infer<ReturnType<typeof createPurchaseSchema>>;

@@ -17,7 +17,10 @@ type ConflictCode =
     | 'category_protected'
     | 'category_unavailable'
     | 'product_in_use'
-    | 'movement_closed';
+    | 'movement_closed'
+    | 'product_unavailable'
+    | 'purchase_closed'
+    | 'expense_from_purchase';
 
 /** El pedido es válido, pero choca con lo que ya hay guardado. */
 export class ConflictError extends Error {
