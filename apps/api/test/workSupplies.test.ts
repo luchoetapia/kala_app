@@ -250,3 +250,59 @@ describe('insumos usados al completar', () => {
         expect(await stock(agua)).toEqual([90, 0]);
     });
 });
+
+const setStatus = (id: string, status: string) => api('PUT', `/${id}/status`, { status, confirm: true });
+
+describe('después de completar', () => {
+    it('reabrir y completar de nuevo no descuenta dos veces', async () => {
+        const turn = await appointment();
+        const saved = await use(turn, [container('new'), ml(10)]);
+        expect((await setStatus(turn.id, 'confirmed')).status).toBe(200);
+        expect([await stock(esmalte), await stock(agua)]).toEqual([[2, 3], [90, 0]]);
+        expect(await use(turn, saved.map(again))).toEqual(saved);
+        expect(await uses()).toHaveLength(2);
+    });
+
+    it.each(['cancelled', 'absent'])('%s devuelve los insumos una sola vez, y al recuperarlo ya no están', async (status) => {
+        const turn = await appointment();
+        await use(turn, [container('open', true), container('new'), ml(10)]);
+        await setStatus(turn.id, 'confirmed');
+        expect((await setStatus(turn.id, status)).status).toBe(200);
+        expect([await stock(esmalte), await stock(agua)]).toEqual([[3, 2], [100, 0]]);
+        await setStatus(turn.id, 'confirmed');
+        expect((await api('GET', `/${turn.id}`)).body.works[0].supplies).toEqual([]);
+        await setStatus(turn.id, status);
+        expect(await uses()).toHaveLength(6);
+    });
+
+    it('el historial dice en quién se usó', async () => {
+        const turn = await appointment();
+        const [supply] = await use(turn, [ml(60)]);
+        await use(turn, [ml(50, supply!.id)]);
+        const { items } = (await productsApi('GET', `/${agua}/movements/2027-01-04`)).body;
+        expect(items).toMatchObject([
+            { kind: 'use', quantity: -50, client: 'Julieta Sosa', isReversal: false, canVoid: false },
+            { kind: 'use', quantity: -60, client: 'Julieta Sosa' },
+        ]);
+        expect((await productsApi('GET', `/${agua}/movements`)).body.items).toContainEqual(
+            expect.objectContaining({ kind: 'use', quantity: 60, isReversal: true, client: 'Julieta Sosa' }),
+        );
+        expect((await productsApi('DELETE', `/${agua}`)).body).toEqual({ code: 'product_in_use' });
+    });
+
+    it('el rendimiento aparece desde 3 terminados y no cuenta lo corregido', async () => {
+        const averageUses = async (ctx: Partial<Ctx> = {}) => (await productsApi('GET', `/${esmalte}`, undefined, ctx)).body.averageUses;
+        const finished = [container('open', true), container('open', true), container('new', true)];
+        for (const supply of finished.slice(0, 2)) await use(await appointment(), [supply]);
+        for (let i = 0; i < 5; i++) await use(await appointment(), [container('open')]);
+        const corrected = await appointment();
+        const [supply] = await use(corrected, [container('open', true)]);
+        expect(await averageUses()).toBe(3);
+        await use(corrected, [container('open', false, supply!.id)]);
+        expect(await averageUses()).toBeNull();
+        // En el mismo trabajo se terminó uno y se siguió con otro: cuenta una vez.
+        await use(await appointment(), [finished[2]!, container('open')]);
+        expect(await averageUses(beatriz)).toBe(3);
+        expect((await productsApi('GET', `/${agua}`)).body.averageUses).toBeNull();
+    });
+});

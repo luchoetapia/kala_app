@@ -68,6 +68,8 @@ export type ProductView = {
     isLow: boolean;
     /** null si nunca se compró o si no administra el negocio. */
     lastUnitCost: number | null;
+    /** En cuántos trabajos se usa cada envase, en promedio. null por cantidad, o si se terminaron menos de 3. */
+    averageUses: number | null;
     /** Mientras tenga solo la carga inicial. */
     canDelete: boolean;
 };
@@ -131,6 +133,8 @@ export type MovementView = {
     reason: LossReason | null;
     note: string | null;
     supplier: string | null;
+    /** En quién se usó. */
+    client: string | null;
     /** El día, como 2027-01-05. */
     occurredOn: string;
     /** Revierte a otro: una compra o una pérdida anulada. */

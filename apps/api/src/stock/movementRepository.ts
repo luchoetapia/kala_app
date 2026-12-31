@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { type DayMovements, type RecentMovements } from '@kala_app/shared';
 import { and, desc, eq, lt, max, sql } from 'drizzle-orm';
 
+import { appointments, works } from '../db/schema/appointments.js';
+import { clients } from '../db/schema/clients.js';
 import { products, purchases, stockMovements, suppliers } from '../db/schema/stock.js';
 import type { Tx } from '../db/withBusiness.js';
 import type { Product, StockChange } from './Product.js';
@@ -58,13 +60,17 @@ const selectViews = (tx: Tx) =>
             reason: stockMovements.reason,
             note: stockMovements.note,
             supplier: suppliers.name,
+            client: clients.name,
             occurredOn: stockMovements.occurredOn,
             isReversal,
             canVoid,
         })
         .from(stockMovements)
         .leftJoin(purchases, and(eq(purchases.businessId, stockMovements.businessId), eq(purchases.id, stockMovements.purchaseId)))
-        .leftJoin(suppliers, and(eq(suppliers.businessId, purchases.businessId), eq(suppliers.id, purchases.supplierId)));
+        .leftJoin(suppliers, and(eq(suppliers.businessId, purchases.businessId), eq(suppliers.id, purchases.supplierId)))
+        .leftJoin(works, and(eq(works.businessId, stockMovements.businessId), eq(works.id, stockMovements.workId)))
+        .leftJoin(appointments, and(eq(appointments.businessId, works.businessId), eq(appointments.id, works.appointmentId)))
+        .leftJoin(clients, and(eq(clients.businessId, appointments.businessId), eq(clients.id, appointments.clientId)));
 
 const NEWEST_FIRST = [desc(stockMovements.occurredOn), desc(stockMovements.createdAt), desc(stockMovements.id)];
 const RECENT = 20;

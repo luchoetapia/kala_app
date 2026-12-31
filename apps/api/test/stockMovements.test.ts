@@ -62,6 +62,7 @@ describe('pérdidas', () => {
             reason: 'expired',
             note: 'Se cayó',
             supplier: null,
+            client: null,
             occurredOn: '2027-01-05',
             isReversal: false,
             canVoid: true,

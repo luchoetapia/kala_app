@@ -58,6 +58,7 @@ describe('/products', () => {
             isActive: true,
             isLow: false,
             lastUnitCost: null,
+            averageUses: null,
             canDelete: true,
         });
         expect((await api('GET', `/${product.id}`)).body).toEqual(product);
