@@ -1,4 +1,4 @@
-import { type ExpenseView, monthOf } from '@kala_app/shared'
+import { type ExpenseCategoryView, type ExpenseView, monthOf, type RecurringExpenseView } from '@kala_app/shared'
 import { useState } from 'react'
 import { Button } from '../../common/components/Button.tsx'
 import { Heading } from '../../common/components/Heading.tsx'
@@ -9,15 +9,23 @@ import { EmptyState } from '../components/EmptyState.tsx'
 import { LoadState } from '../components/LoadState.tsx'
 import { useToday } from '../useNow.ts'
 import { usePanel } from '../usePanel.ts'
+import { CategoriesModal } from './CategoriesModal.tsx'
 import { CategoryFilter } from './CategoryFilter.tsx'
+import { CategoryForm } from './CategoryForm.tsx'
 import { ExpenseDetail } from './ExpenseDetail.tsx'
 import { ExpenseForm } from './ExpenseForm.tsx'
 import { summarize } from './expenseLabels.ts'
 import { ExpenseList } from './ExpenseList.tsx'
 import { PayExpenseForm } from './PayExpenseForm.tsx'
+import { RecurringExpenseForm } from './RecurringExpenseForm.tsx'
+import { RecurringExpensesModal } from './RecurringExpensesModal.tsx'
 import { useExpenses } from './useExpenses.ts'
 
-type Open = { view: 'detail' | 'pay' | 'edit'; expense: ExpenseView } | { view: 'new' }
+type Open =
+  | { view: 'detail' | 'pay' | 'edit'; expense: ExpenseView }
+  | { view: 'new' | 'recurring' | 'categories' }
+  | { view: 'recurringForm'; recurring?: RecurringExpenseView }
+  | { view: 'categoryForm'; category?: ExpenseCategoryView }
 
 export function ExpensesPage() {
   const { business } = usePanel()
@@ -45,9 +53,14 @@ export function ExpensesPage() {
         <Heading as="h1" size="md">
           Gastos
         </Heading>
-        <Button onClick={() => setOpen({ view: 'new' })} className="max-sm:w-full">
-          Nuevo gasto
-        </Button>
+        <div className="flex gap-3 max-sm:w-full">
+          <Button variant="subtle" onClick={() => setOpen({ view: 'recurring' })} className="max-sm:flex-1">
+            Gastos fijos
+          </Button>
+          <Button onClick={() => setOpen({ view: 'new' })} className="max-sm:flex-1">
+            Nuevo gasto
+          </Button>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
@@ -113,7 +126,7 @@ export function ExpensesPage() {
               <ExpenseList title="Pagados" expenses={done} onOpen={(expense) => setOpen({ view: 'detail', expense })} />
             )}
           </div>
-          <CategoryFilter categories={byCategory} value={filter} onChange={setCategoryId} />
+          <CategoryFilter categories={byCategory} value={filter} onChange={setCategoryId} onEdit={() => setOpen({ view: 'categories' })} />
         </div>
       )}
 
@@ -126,6 +139,18 @@ export function ExpensesPage() {
             close()
           }}
         />
+      )}
+      {open?.view === 'recurring' && (
+        <RecurringExpensesModal onClose={close} onEdit={(recurring) => setOpen({ view: 'recurringForm', recurring })} />
+      )}
+      {open?.view === 'recurringForm' && (
+        <RecurringExpenseForm recurring={open.recurring} onClose={close} onBack={() => setOpen({ view: 'recurring' })} />
+      )}
+      {open?.view === 'categories' && (
+        <CategoriesModal onClose={close} onEdit={(category) => setOpen({ view: 'categoryForm', category })} />
+      )}
+      {open?.view === 'categoryForm' && (
+        <CategoryForm category={open.category} onClose={close} onBack={() => setOpen({ view: 'categories' })} />
       )}
       {open?.view === 'pay' && <PayExpenseForm expense={open.expense} onClose={close} />}
       {open?.view === 'detail' && (

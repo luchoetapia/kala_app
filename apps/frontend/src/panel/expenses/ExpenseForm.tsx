@@ -3,25 +3,23 @@ import {
   type ExpenseView,
   monthOf,
   type PaymentMethod,
-  recurringExpenseSchema,
   updateExpenseSchema,
 } from '@kala_app/shared'
 import { useState } from 'react'
 import { Button } from '../../common/components/Button.tsx'
 import { Checkbox } from '../../common/components/Checkbox.tsx'
 import { DateInput } from '../../common/components/DateInput.tsx'
-import { Input } from '../../common/components/Input.tsx'
 import { Modal, ModalBody, ModalFooter } from '../../common/components/Modal.tsx'
 import { parseMoney } from '../../common/helpers/format.ts'
 import { useFieldErrors } from '../../common/helpers/useFieldErrors.ts'
 import { useSubmit } from '../../common/helpers/useSubmit.ts'
 import { useToday } from '../useNow.ts'
+import { DayOfMonthInput } from './DayOfMonthInput.tsx'
 import { ExpenseFields } from './ExpenseFields.tsx'
 import { EXPENSE_MESSAGES } from './expenseLabels.ts'
 import { MethodField } from './MethodField.tsx'
+import { parseRecurring } from './parseRecurring.ts'
 import { useSaveExpense, useSaveRecurringExpense } from './useExpenses.ts'
-
-const MESSAGES = { ...EXPENSE_MESSAGES, dayOfMonth: 'Poné un día, del 1 al 31.' }
 
 type Props = {
   /** Uno pendiente, para editarlo. Sin esto, crea uno. */
@@ -41,24 +39,16 @@ export function ExpenseForm({ expense, onClose, onSaved }: Props) {
   const [paidOn, setPaidOn] = useState(today)
   const [dueOn, setDueOn] = useState(expense?.dueOn ?? '')
   const [method, setMethod] = useState<PaymentMethod>('cash')
-  const { error, clearError, showErrors, formProps } = useFieldErrors(MESSAGES)
+  const { error, clearError, showErrors, formProps } = useFieldErrors(EXPENSE_MESSAGES)
 
   const { sending, onSubmit } = useSubmit(async (fields) => {
     const { description } = fields
     const amount = parseMoney(fields.amount)
 
     if (repeats) {
-      const result = recurringExpenseSchema.safeParse({
-        categoryId,
-        description,
-        estimatedAmount: amount,
-        dayOfMonth: Number(fields.dayOfMonth),
-        isActive: true,
-      })
-      if (!result.success) {
-        return showErrors(result.error.issues.map(({ path }) => ({ path: path[0] === 'estimatedAmount' ? ['amount'] : path })))
-      }
-      await recurring.create(result.data)
+      const { data, issues } = parseRecurring(fields, categoryId, true)
+      if (!data) return showErrors(issues)
+      await recurring.create(data)
       return onSaved(monthOf(today))
     }
 
@@ -123,16 +113,7 @@ export function ExpenseForm({ expense, onClose, onSaved }: Props) {
                 Se repite todos los meses
               </Checkbox>
               {repeats ? (
-                <Input
-                  label="Día del mes en que vence"
-                  name="dayOfMonth"
-                  inputMode="numeric"
-                  maxLength={2}
-                  autoComplete="off"
-                  placeholder="10"
-                  error={error('dayOfMonth')}
-                  className="sm:max-w-60"
-                />
+                <DayOfMonthInput error={error('dayOfMonth')} />
               ) : (
                 <>
                   <Checkbox toggle checked={isPaid} onChange={(event) => setIsPaid(event.target.checked)}>

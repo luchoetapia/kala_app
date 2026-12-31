@@ -17,6 +17,7 @@ export const EXPENSE_MESSAGES = {
   amount: 'Poné un monto, como 45.000.',
   dueOn: 'Poné una fecha, como 10/1.',
   paidOn: 'Poné una fecha que no sea futura.',
+  dayOfMonth: 'Poné un día, del 1 al 31.',
 }
 
 /** Lo que vence hoy todavía no está vencido. */

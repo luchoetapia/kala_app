@@ -1,5 +1,6 @@
 import type {
   CreateExpense,
+  ExpenseCategoryValues,
   ExpenseCategoryView,
   ExpenseView,
   PayExpense,
@@ -28,6 +29,14 @@ export function useExpenseCategories() {
   return useQuery({
     queryKey: [...useExpensesKey(), 'categories'],
     queryFn: ({ signal }) => apiService.get<ExpenseCategoryView[]>('/expense-categories', { signal }),
+  })
+}
+
+/** Todos, también los inactivos. */
+export function useRecurringExpenses() {
+  return useQuery({
+    queryKey: [...useExpensesKey(), 'recurring'],
+    queryFn: ({ signal }) => apiService.get<RecurringExpenseView[]>('/recurring-expenses', { signal }),
   })
 }
 
@@ -60,9 +69,21 @@ export function useSaveRecurringExpense() {
   return {
     create: (values: RecurringExpenseValues) =>
       save(
-        apiService.post<RecurringExpenseView>('/recurring-expenses', values, {
+        apiService.post('/recurring-expenses', values, {
           successMessage: `Cada mes vas a ver ${values.description} en “Para pagar”.`,
         }),
       ),
+    update: (id: string, changes: Partial<RecurringExpenseValues>, successMessage: string) =>
+      save(apiService.patch(`/recurring-expenses/${id}`, changes, { successMessage })),
+  }
+}
+
+export function useSaveExpenseCategory() {
+  const save = useSave()
+  return {
+    create: (values: ExpenseCategoryValues) =>
+      save(apiService.post('/expense-categories', values, { successMessage: `Agregaste ${values.name}.` })),
+    update: (id: string, values: ExpenseCategoryValues) =>
+      save(apiService.patch(`/expense-categories/${id}`, values, { successMessage: 'Guardamos los cambios.' })),
   }
 }
