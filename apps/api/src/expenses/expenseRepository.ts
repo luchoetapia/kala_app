@@ -1,18 +1,11 @@
-import { dueDate, type ExpenseView, localMoment, monthOf } from '@kala_app/shared';
+import { dueDate, type ExpenseView, monthOf } from '@kala_app/shared';
 import { and, asc, between, desc, eq, isNull, or, sql } from 'drizzle-orm';
 
-import { businesses } from '../db/schema/auth.js';
 import { expenseCategories, expenses } from '../db/schema/expenses.js';
 import type { Tx } from '../db/withBusiness.js';
 import { Expense } from './Expense.js';
 
 // Reciben la transacción de withBusiness: RLS filtra por negocio.
-
-/** El día que marca el calendario del negocio. */
-export async function getToday(tx: Tx, businessId: string) {
-    const [business] = await tx.select({ timezone: businesses.timezone }).from(businesses).where(eq(businesses.id, businessId));
-    return localMoment(new Date(), business!.timezone).date;
-}
 
 const selectViews = (tx: Tx) =>
     tx

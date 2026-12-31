@@ -14,6 +14,7 @@ import { customFieldsRouter } from './routes/customFields.js';
 import { expenseCategoriesRouter } from './routes/expenseCategories.js';
 import { expensesRouter } from './routes/expenses.js';
 import { getMe } from './routes/me.js';
+import { productsRouter } from './routes/products.js';
 import { professionalsRouter } from './routes/professionals.js';
 import { recurringExpensesRouter } from './routes/recurringExpenses.js';
 import { servicesRouter } from './routes/services.js';
@@ -42,6 +43,7 @@ export function createApp() {
     app.use('/custom-fields', requireBusiness, customFieldsRouter);
     app.use('/expense-categories', requireBusiness, expenseCategoriesRouter);
     app.use('/expenses', requireBusiness, expensesRouter);
+    app.use('/products', requireBusiness, productsRouter);
     app.use('/professionals', requireBusiness, professionalsRouter);
     app.use('/recurring-expenses', requireBusiness, recurringExpensesRouter);
     app.use('/services', requireBusiness, servicesRouter);

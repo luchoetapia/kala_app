@@ -15,7 +15,8 @@ type ConflictCode =
     | 'too_many_photos'
     | 'expense_closed'
     | 'category_protected'
-    | 'category_unavailable';
+    | 'category_unavailable'
+    | 'product_in_use';
 
 /** El pedido es válido, pero choca con lo que ya hay guardado. */
 export class ConflictError extends Error {

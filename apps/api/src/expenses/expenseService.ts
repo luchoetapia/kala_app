@@ -12,10 +12,11 @@ import { z } from 'zod';
 
 import { assertOwner, assertWritable } from '../access/assert.js';
 import type { Ctx } from '../business/context.js';
+import { getToday } from '../business/getToday.js';
 import { type Tx, withBusiness } from '../db/withBusiness.js';
 import { assertCategoryAvailable } from './categoryRepository.js';
 import { Expense } from './Expense.js';
-import { findExpenseForUpdate, findExpenseView, getToday, insertExpense, listExpenses, updateExpense } from './expenseRepository.js';
+import { findExpenseForUpdate, findExpenseView, insertExpense, listExpenses, updateExpense } from './expenseRepository.js';
 import { createDueExpenses } from './recurringExpenseService.js';
 
 const querySchema = z.object({ month: monthSchema });
