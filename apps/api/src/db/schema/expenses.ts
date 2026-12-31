@@ -18,6 +18,7 @@ import {
 
 import { createdAt, instant, kalaApp, money, ownBusiness } from '../columns.js';
 import { businesses, users } from './auth.js';
+import { purchases } from './stock.js';
 
 export const expenseCategories = pgTable(
     'expense_categories',
@@ -78,6 +79,8 @@ export const expenses = pgTable(
         id: uuid('id').notNull(),
         categoryId: uuid('category_id').notNull(),
         recurringExpenseId: uuid('recurring_expense_id'),
+        // La compra de insumos que lo creó: se anulan juntos.
+        purchaseId: uuid('purchase_id'),
         // El mes por el que lo creó un gasto fijo.
         period: text('period'),
         description: text('description').notNull(),
@@ -106,6 +109,12 @@ export const expenses = pgTable(
             columns: [t.businessId, t.recurringExpenseId],
             foreignColumns: [recurringExpenses.businessId, recurringExpenses.id],
         }),
+        foreignKey({
+            name: 'expenses_purchase_fk',
+            columns: [t.businessId, t.purchaseId],
+            foreignColumns: [purchases.businessId, purchases.id],
+        }),
+        unique('expenses_purchase_key').on(t.businessId, t.purchaseId),
         unique('expenses_recurring_expense_period_key').on(t.businessId, t.recurringExpenseId, t.period),
         index('expenses_business_id_paid_on_idx').on(t.businessId, t.paidOn),
         index('expenses_business_id_due_on_idx').on(t.businessId, t.dueOn),

@@ -132,6 +132,7 @@ describe('/expenses', () => {
             paidOn: '2027-01-04',
             method: 'cash',
             isEstimated: false,
+            purchase: null,
         });
         await create('De enero', { dueOn: '2027-01-31' });
         await create('De febrero', { dueOn: '2027-02-01' });

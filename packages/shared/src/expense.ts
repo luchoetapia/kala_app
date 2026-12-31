@@ -23,7 +23,7 @@ export function nextMonth(month: string) {
     return new Date(Date.UTC(year!, number!, 1)).toISOString().slice(0, 7);
 }
 
-const amountSchema = z.number().positive().multipleOf(0.01).max(9_999_999_999);
+export const amountSchema = z.number().positive().multipleOf(0.01).max(9_999_999_999);
 const descriptionSchema = z.string().trim().min(1).max(120);
 
 export const expenseCategorySchema = z.object({ name: z.string().trim().min(1).max(60), isActive: z.boolean() });
@@ -59,6 +59,15 @@ export type ExpenseView = {
     method: PaymentMethod | null;
     /** Salió de un gasto fijo: el monto se confirma al pagarlo. */
     isEstimated: boolean;
+    /** La compra de insumos que lo creó. `unit` es null si es por envase. */
+    purchase: {
+        id: string;
+        productId: string;
+        quantity: number;
+        unit: string | null;
+        supplier: string | null;
+        purchasedOn: string;
+    } | null;
 };
 
 export const recurringExpenseSchema = z.object({
@@ -86,6 +95,7 @@ export function upcomingExpenses(recurring: RecurringExpenseView[], month: strin
             paidOn: null,
             method: null,
             isEstimated: true,
+            purchase: null,
         }))
         .sort((a, b) => a.dueOn.localeCompare(b.dueOn));
 }

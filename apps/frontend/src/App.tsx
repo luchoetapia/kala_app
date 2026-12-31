@@ -26,6 +26,7 @@ import { ProfessionalsPage } from './panel/professionals/ProfessionalsPage.tsx'
 import { SectionPage } from './panel/SectionPage.tsx'
 import { SECTIONS } from './panel/sections.ts'
 import { ServicesPage } from './panel/services/ServicesPage.tsx'
+import { StockPage } from './panel/stock/StockPage.tsx'
 import { WorksPage } from './panel/works/WorksPage.tsx'
 
 // `apiService` avisa en cada intento fallido: reintentar solo repetiría el aviso.
@@ -35,6 +36,7 @@ const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false 
 const sectionPages: Record<string, ReactNode> = {
   '/panel/turnos': <AppointmentsPage />,
   '/panel/trabajos': <WorksPage />,
+  '/panel/insumos': <StockPage />,
   '/panel/gastos': <ExpensesPage />,
   '/panel/clientes': <ClientsPage />,
   '/panel/servicios': <ServicesPage />,

@@ -34,3 +34,9 @@ export async function assertCategoryAvailable(tx: Tx, categoryId: string) {
     const [row] = await tx.select({ isActive }).from(expenseCategories).where(eq(id, categoryId)).for('share');
     if (!row?.isActive) throw new ConflictError('category_unavailable');
 }
+
+/** Insumos: todos los negocios la tienen y no se puede desactivar. */
+export async function getSuppliesCategoryId(tx: Tx) {
+    const [row] = await tx.select({ id }).from(expenseCategories).where(eq(isSystem, true));
+    return row!.id;
+}

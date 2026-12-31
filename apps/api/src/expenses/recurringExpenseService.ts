@@ -3,9 +3,10 @@ import { z } from 'zod';
 
 import { assertOwner, assertWritable } from '../access/assert.js';
 import type { Ctx } from '../business/context.js';
+import { getToday } from '../business/getToday.js';
 import { type Tx, withBusiness } from '../db/withBusiness.js';
 import { assertCategoryAvailable } from './categoryRepository.js';
-import { getToday, insertExpense } from './expenseRepository.js';
+import { insertExpense } from './expenseRepository.js';
 import { RecurringExpense } from './RecurringExpense.js';
 import {
     findDueForUpdate,

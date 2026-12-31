@@ -8,12 +8,14 @@ type Props = {
   value: string
   today: string
   onPick: (date: string) => void
+  /** El último que se puede elegir. */
+  max?: string
   /** Con el foco en el día, para seguir con el teclado. */
   autoFocus?: boolean
 }
 
 /** Un almanaque para elegir un día. Con el teclado: flechas, Inicio, Fin, y Re Pág y Av Pág para el mes. */
-export function Calendar({ value, today, onPick, autoFocus }: Props) {
+export function Calendar({ value, today, onPick, max, autoFocus }: Props) {
   const [day, setDay] = useState(value || today)
   const focusedRef = useRef<HTMLButtonElement>(null)
   const followFocus = useRef(autoFocus)
@@ -23,9 +25,11 @@ export function Calendar({ value, today, onPick, autoFocus }: Props) {
     if (followFocus.current) focusedRef.current?.focus()
   }, [day])
 
+  const goTo = (date: string) => setDay(max && date > max ? max : date)
+
   const moveMonth = (months: number) => {
     followFocus.current = false
-    setDay(addMonths(day, months))
+    goTo(addMonths(day, months))
   }
 
   function onKeyDown(event: KeyboardEvent) {
@@ -42,7 +46,7 @@ export function Calendar({ value, today, onPick, autoFocus }: Props) {
     if (!next[event.key]) return
     event.preventDefault()
     followFocus.current = true
-    setDay(next[event.key]())
+    goTo(next[event.key]())
   }
 
   return (
@@ -54,7 +58,7 @@ export function Calendar({ value, today, onPick, autoFocus }: Props) {
         <p aria-live="polite" className="font-semibold first-letter:uppercase">
           {formatDay(day, 'month')} {day.slice(0, 4)}
         </p>
-        <Button variant="ghost" size="icon" aria-label="Mes siguiente" onClick={() => moveMonth(1)}>
+        <Button variant="ghost" size="icon" aria-label="Mes siguiente" disabled={!!max && month >= max.slice(0, 7)} onClick={() => moveMonth(1)}>
           <Icon name="chevronRight" className="size-5.5" />
         </Button>
       </div>
@@ -82,8 +86,9 @@ export function Calendar({ value, today, onPick, autoFocus }: Props) {
                       tabIndex={date === day ? 0 : -1}
                       aria-label={formatDay(date, 'long')}
                       aria-current={date === today ? 'date' : undefined}
+                      disabled={!!max && date > max}
                       onClick={() => onPick(date)}
-                      className={`size-10 cursor-pointer rounded-[10px] ${isChosen ? 'bg-brand font-semibold text-on-brand' : `hover:bg-hover hover:text-on-hover ${isOther ? 'text-gray' : ''}`} ${date === today ? 'border border-current font-semibold' : ''}`}
+                      className={`size-10 cursor-pointer rounded-[10px] disabled:cursor-not-allowed disabled:opacity-40 ${isChosen ? 'bg-brand font-semibold text-on-brand' : `not-disabled:hover:bg-hover not-disabled:hover:text-on-hover ${isOther ? 'text-gray' : ''}`} ${date === today ? 'border border-current font-semibold' : ''}`}
                     >
                       {Number(date.slice(8))}
                     </button>

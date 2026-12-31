@@ -36,6 +36,7 @@ export class RecurringExpense {
                 new Expense(randomUUID(), {
                     categoryId: this.values.categoryId,
                     recurringExpenseId: this.id,
+                    purchaseId: null,
                     period: next,
                     description: this.values.description,
                     amount: this.values.estimatedAmount,

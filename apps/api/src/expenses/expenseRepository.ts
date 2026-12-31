@@ -1,18 +1,12 @@
-import { dueDate, type ExpenseView, localMoment, monthOf } from '@kala_app/shared';
+import { dueDate, type ExpenseView, monthOf } from '@kala_app/shared';
 import { and, asc, between, desc, eq, isNull, or, sql } from 'drizzle-orm';
 
-import { businesses } from '../db/schema/auth.js';
 import { expenseCategories, expenses } from '../db/schema/expenses.js';
+import { products, purchases, suppliers } from '../db/schema/stock.js';
 import type { Tx } from '../db/withBusiness.js';
 import { Expense } from './Expense.js';
 
 // Reciben la transacción de withBusiness: RLS filtra por negocio.
-
-/** El día que marca el calendario del negocio. */
-export async function getToday(tx: Tx, businessId: string) {
-    const [business] = await tx.select({ timezone: businesses.timezone }).from(businesses).where(eq(businesses.id, businessId));
-    return localMoment(new Date(), business!.timezone).date;
-}
 
 const selectViews = (tx: Tx) =>
     tx
@@ -26,19 +20,33 @@ const selectViews = (tx: Tx) =>
             paidOn: expenses.paidOn,
             method: expenses.method,
             isEstimated: sql<boolean>`${expenses.status} = 'pending' and ${expenses.recurringExpenseId} is not null`,
+            purchase: {
+                id: purchases.id,
+                productId: purchases.productId,
+                quantity: purchases.quantity,
+                unit: products.unit,
+                supplier: suppliers.name,
+                purchasedOn: purchases.purchasedOn,
+            },
         })
         .from(expenses)
         .innerJoin(
             expenseCategories,
             and(eq(expenseCategories.businessId, expenses.businessId), eq(expenseCategories.id, expenses.categoryId)),
-        );
+        )
+        .leftJoin(purchases, and(eq(purchases.businessId, expenses.businessId), eq(purchases.id, expenses.purchaseId)))
+        .leftJoin(products, and(eq(products.businessId, purchases.businessId), eq(products.id, purchases.productId)))
+        .leftJoin(suppliers, and(eq(suppliers.businessId, purchases.businessId), eq(suppliers.id, purchases.supplierId)));
+
+type Row = Awaited<ReturnType<typeof selectViews>>[number];
+const toView = ({ purchase, ...expense }: Row) => ({ ...expense, purchase: purchase?.id ? purchase : null }) as ExpenseView;
 
 /** Primero los pendientes, del que vence antes al último; después los pagados, del más nuevo al más viejo. */
-export function listExpenses(tx: Tx, month: string, today: string): Promise<ExpenseView[]> {
+export async function listExpenses(tx: Tx, month: string, today: string): Promise<ExpenseView[]> {
     const first = `${month}-01`;
     const last = dueDate(month, 31);
     const isPending = eq(expenses.status, 'pending');
-    return selectViews(tx)
+    const rows = await selectViews(tx)
         .where(
             and(
                 isNull(expenses.voidedAt),
@@ -57,16 +65,22 @@ export function listExpenses(tx: Tx, month: string, today: string): Promise<Expe
             desc(expenses.createdAt),
             asc(expenses.id),
         );
+    return rows.map(toView);
 }
 
 export async function findExpenseView(tx: Tx, id: string): Promise<ExpenseView | null> {
-    const [view] = await selectViews(tx).where(eq(expenses.id, id));
-    return view ?? null;
+    const [row] = await selectViews(tx).where(eq(expenses.id, id));
+    return row ? toView(row) : null;
 }
 
 export async function findExpenseForUpdate(tx: Tx, id: string) {
     const [row] = await tx.select().from(expenses).where(eq(expenses.id, id)).for('update');
     return row ? new Expense(row.id, row) : null;
+}
+
+export async function findPurchaseExpenseForUpdate(tx: Tx, purchaseId: string) {
+    const [row] = await tx.select().from(expenses).where(eq(expenses.purchaseId, purchaseId)).for('update');
+    return new Expense(row!.id, row!);
 }
 
 export async function insertExpense(tx: Tx, businessId: string, { id, values }: Expense) {

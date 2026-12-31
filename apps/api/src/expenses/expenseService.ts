@@ -12,10 +12,12 @@ import { z } from 'zod';
 
 import { assertOwner, assertWritable } from '../access/assert.js';
 import type { Ctx } from '../business/context.js';
+import { getToday } from '../business/getToday.js';
+import { ConflictError } from '../ConflictError.js';
 import { type Tx, withBusiness } from '../db/withBusiness.js';
 import { assertCategoryAvailable } from './categoryRepository.js';
 import { Expense } from './Expense.js';
-import { findExpenseForUpdate, findExpenseView, getToday, insertExpense, listExpenses, updateExpense } from './expenseRepository.js';
+import { findExpenseForUpdate, findExpenseView, insertExpense, listExpenses, updateExpense } from './expenseRepository.js';
 import { createDueExpenses } from './recurringExpenseService.js';
 
 const querySchema = z.object({ month: monthSchema });
@@ -48,6 +50,7 @@ export async function createExpense(ctx: Ctx, input: CreateExpense) {
 /** Solo uno pendiente. null si el negocio no lo tiene. */
 export function editExpense(ctx: Ctx, id: string, input: UpdateExpense) {
     return change(ctx, id, async (tx, current) => {
+        assertNotFromPurchase(current);
         const changes = updateExpenseSchema.parse(input);
         const { categoryId } = changes;
         if (categoryId && categoryId !== current.values.categoryId) await assertCategoryAvailable(tx, categoryId);
@@ -65,7 +68,16 @@ export function payExpense(ctx: Ctx, id: string, input: PayExpense) {
 }
 
 /** null si el negocio no lo tiene. */
-export const voidExpense = (ctx: Ctx, id: string) => change(ctx, id, async (_tx, current) => current.void(ctx.userId));
+export const voidExpense = (ctx: Ctx, id: string) =>
+    change(ctx, id, async (_tx, current) => {
+        assertNotFromPurchase(current);
+        return current.void(ctx.userId);
+    });
+
+/** El de una compra se cambia anulando la compra, que también corrige el stock. */
+function assertNotFromPurchase({ values }: Expense) {
+    if (values.purchaseId) throw new ConflictError('expense_from_purchase');
+}
 
 async function change(ctx: Ctx, id: string, next: (tx: Tx, current: Expense) => Promise<Expense>) {
     assertOwner(ctx);

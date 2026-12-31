@@ -80,3 +80,7 @@ export function toInstant(date: string, time: string, timeZone: string): Date {
 
 /** lunes, martes y sábado */
 export const formatList = (items: string[]) => new Intl.ListFormat('es', { type: 'conjunction' }).format(items)
+
+/** 1.450, 0,5 o −2. */
+export const formatNumber = (value: number) =>
+  new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 }).format(value).replace('-', '−')

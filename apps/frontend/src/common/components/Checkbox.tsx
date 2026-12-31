@@ -7,16 +7,18 @@ type Props = {
   boxed?: boolean
   /** Como interruptor, a la derecha: para algo que muestra más campos. */
   toggle?: boolean
+  /** Para elegir una sola entre las del mismo `name`. */
+  radio?: boolean
 } & Omit<ComponentProps<'input'>, 'type' | 'className' | 'children'>
 
-export function Checkbox({ children, description, boxed, toggle, ...props }: Props) {
+export function Checkbox({ children, description, boxed, toggle, radio, ...props }: Props) {
   return (
     <label
       className={`flex cursor-pointer items-center gap-3.5 ${boxed ? 'surface-mist rounded-[14px] p-4.5' : 'min-h-11'} ${toggle ? 'flex-row-reverse justify-between' : ''}`}
     >
       <input
         {...props}
-        type="checkbox"
+        type={radio ? 'radio' : 'checkbox'}
         role={toggle ? 'switch' : undefined}
         className={
           toggle

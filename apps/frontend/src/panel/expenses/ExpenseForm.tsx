@@ -6,6 +6,7 @@ import {
   updateExpenseSchema,
 } from '@kala_app/shared'
 import { useState } from 'react'
+import { Alert } from '../../common/components/Alert.tsx'
 import { Button } from '../../common/components/Button.tsx'
 import { Checkbox } from '../../common/components/Checkbox.tsx'
 import { DateInput } from '../../common/components/DateInput.tsx'
@@ -19,21 +20,25 @@ import { ExpenseFields } from './ExpenseFields.tsx'
 import { EXPENSE_MESSAGES } from './expenseLabels.ts'
 import { MethodField } from './MethodField.tsx'
 import { parseRecurring } from './parseRecurring.ts'
-import { useSaveExpense, useSaveRecurringExpense } from './useExpenses.ts'
+import { useExpenseCategories, useSaveExpense, useSaveRecurringExpense } from './useExpenses.ts'
 
 type Props = {
   /** Uno pendiente, para editarlo. Sin esto, crea uno. */
   expense?: ExpenseView
   onClose: () => void
+  /** A cargar una compra de insumos. */
+  onPurchase: () => void
   /** Con el mes donde se ve: lo pendiente está siempre en el actual. */
   onSaved: (month: string) => void
 }
 
-export function ExpenseForm({ expense, onClose, onSaved }: Props) {
+export function ExpenseForm({ expense, onClose, onPurchase, onSaved }: Props) {
   const today = useToday()
   const { create, update } = useSaveExpense()
   const recurring = useSaveRecurringExpense()
   const [categoryId, setCategoryId] = useState(expense?.category.id ?? '')
+  const { data: categories } = useExpenseCategories()
+  const isSupplies = !expense && !!categories?.find(({ id }) => id === categoryId)?.isSystem
   const [repeats, setRepeats] = useState(false)
   const [isPaid, setIsPaid] = useState(!expense)
   const [paidOn, setPaidOn] = useState(today)
@@ -100,6 +105,14 @@ export function ExpenseForm({ expense, onClose, onSaved }: Props) {
             isEstimated={repeats}
             error={error}
           />
+          {isSupplies && (
+            <Alert level="info" tinted>
+              <p className="mb-2.5">Si lo llevás en el stock, cargalo como compra: suma el stock y el gasto juntos.</p>
+              <Button variant="subtle" size="sm" onClick={onPurchase}>
+                Cargar como compra
+              </Button>
+            </Alert>
+          )}
           {expense ? (
             dueInput
           ) : (
