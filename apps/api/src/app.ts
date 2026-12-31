@@ -15,6 +15,7 @@ import { expenseCategoriesRouter } from './routes/expenseCategories.js';
 import { expensesRouter } from './routes/expenses.js';
 import { getMe } from './routes/me.js';
 import { professionalsRouter } from './routes/professionals.js';
+import { recurringExpensesRouter } from './routes/recurringExpenses.js';
 import { servicesRouter } from './routes/services.js';
 import { postTerms } from './routes/terms.js';
 import { worksRouter } from './routes/works.js';
@@ -42,6 +43,7 @@ export function createApp() {
     app.use('/expense-categories', requireBusiness, expenseCategoriesRouter);
     app.use('/expenses', requireBusiness, expensesRouter);
     app.use('/professionals', requireBusiness, professionalsRouter);
+    app.use('/recurring-expenses', requireBusiness, recurringExpensesRouter);
     app.use('/services', requireBusiness, servicesRouter);
     app.use('/works', requireBusiness, worksRouter);
 

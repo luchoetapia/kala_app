@@ -16,6 +16,7 @@ import { type Tx, withBusiness } from '../db/withBusiness.js';
 import { assertCategoryAvailable } from './categoryRepository.js';
 import { Expense } from './Expense.js';
 import { findExpenseForUpdate, findExpenseView, getToday, insertExpense, listExpenses, updateExpense } from './expenseRepository.js';
+import { createDueExpenses } from './recurringExpenseService.js';
 
 const querySchema = z.object({ month: monthSchema });
 
@@ -23,7 +24,12 @@ const querySchema = z.object({ month: monthSchema });
 export function getExpenses(ctx: Ctx, query: z.input<typeof querySchema>): Promise<ExpenseView[]> {
     assertOwner(ctx);
     const { month } = querySchema.parse(query);
-    return withBusiness(ctx.businessId, async (tx) => listExpenses(tx, month, await getToday(tx, ctx.businessId)));
+    return withBusiness(ctx.businessId, async (tx) => {
+        const today = await getToday(tx, ctx.businessId);
+        // Con el plan vencido solo se consulta.
+        if (!ctx.access.readOnly) await createDueExpenses(tx, ctx.businessId, today);
+        return listExpenses(tx, month, today);
+    });
 }
 
 export async function createExpense(ctx: Ctx, input: CreateExpense) {
