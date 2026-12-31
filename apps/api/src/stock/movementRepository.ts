@@ -10,13 +10,17 @@ import type { Product, StockChange } from './Product.js';
 // Reciben la transacción de withBusiness: RLS filtra por negocio.
 
 type Movement = StockChange &
-    Pick<typeof stockMovements.$inferInsert, 'kind' | 'occurredOn' | 'createdBy' | 'unitCost' | 'reason' | 'note' | 'purchaseId' | 'reversesId'>;
+    Pick<typeof stockMovements.$inferInsert, 'kind' | 'occurredOn' | 'createdBy' | 'unitCost' | 'reason' | 'note' | 'purchaseId' | 'workId' | 'reversesId'>;
 
-/** El único camino para cambiar el stock. El insumo tiene que estar bloqueado. */
+/** El único camino para cambiar el stock. El insumo tiene que estar bloqueado. Devuelve cómo queda. */
 export async function moveStock(tx: Tx, businessId: string, product: Product, movement: Movement) {
-    const { stock, openCount } = product.move(movement).values;
-    await tx.insert(stockMovements).values({ ...movement, businessId, id: randomUUID(), productId: product.id, source: 'panel' });
+    const moved = product.move(movement);
+    const { stock, openCount } = moved.values;
+    // La hora real y no la de la transacción, para que varios juntos queden en orden.
+    const createdAt = sql`clock_timestamp()`;
+    await tx.insert(stockMovements).values({ ...movement, businessId, id: randomUUID(), productId: product.id, source: 'panel', createdAt });
     await tx.update(products).set({ stock, openCount }).where(eq(products.id, product.id));
+    return moved;
 }
 
 /** Los contrarios. */

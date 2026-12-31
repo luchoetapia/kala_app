@@ -87,6 +87,38 @@ export const countProductSchema = (tracking: ProductTracking) =>
     z.object({ quantity: quantitySchema(tracking), openQuantity: tracking === 'container' ? countSchema : z.literal(0) });
 export type ProductCount = z.infer<ReturnType<typeof countProductSchema>>;
 
+/** Un insumo usado en un trabajo. `id` es el que ya estaba anotado; sin esto, uno nuevo. */
+export const supplySchema = z.union([
+    z.object({
+        id: z.uuid().optional(),
+        productId: z.uuid(),
+        /** De un envase nuevo o de uno que ya estaba empezado. */
+        used: z.enum(['new', 'open']),
+        isFinished: z.boolean(),
+    }),
+    z.object({ id: z.uuid().optional(), productId: z.uuid(), quantity: measureSchema.positive() }),
+]);
+export type SupplyInput = z.infer<typeof supplySchema>;
+
+/** Cuánto cambia el stock, con signo. Uno empezado que no se terminó no lo cambia, pero queda anotado. */
+export function supplyChange(supply: SupplyInput) {
+    if ('quantity' in supply) return { quantity: -supply.quantity, openQuantity: 0 };
+    return supply.used === 'new'
+        ? { quantity: -1, openQuantity: supply.isFinished ? 0 : 1 }
+        : { quantity: 0, openQuantity: supply.isFinished ? -1 : 0 };
+}
+
+export type SupplyView = {
+    id: string;
+    /** Con lo que queda ahora. */
+    product: Pick<ProductView, 'id' | 'name' | 'tracking' | 'unit' | 'stock' | 'openCount'>;
+    /** null si se cuenta por cantidad. */
+    used: 'new' | 'open' | null;
+    isFinished: boolean;
+    /** null si se cuenta por envase. */
+    quantity: number | null;
+};
+
 export const MOVEMENT_KINDS = ['initial', 'purchase', 'use', 'loss', 'adjustment'] as const;
 export type MovementKind = (typeof MOVEMENT_KINDS)[number];
 

@@ -1,4 +1,4 @@
-import type { PhotoKind, WorksQuery, WorkView } from '@kala_app/shared';
+import type { PhotoKind, SupplyView, WorksQuery, WorkView } from '@kala_app/shared';
 import { and, asc, count, desc, eq, inArray, max, min, or, sql } from 'drizzle-orm';
 
 import { plain } from '../db/plain.js';
@@ -7,12 +7,13 @@ import { clients } from '../db/schema/clients.js';
 import { professionals } from '../db/schema/professional.js';
 import { services } from '../db/schema/services.js';
 import type { Tx } from '../db/withBusiness.js';
+import { findSupplies } from '../stock/supplyRepository.js';
 import { signedUrls } from '../storage/storage.js';
 
 // Reciben la transacción de withBusiness: RLS filtra por negocio.
 
 export type WorkPhoto = { id: string; workId: string; path: string; kind: PhotoKind; position: number };
-export type Work = { id: string; notes: string | null; itemIds: string[]; photos: WorkPhoto[] };
+export type Work = { id: string; notes: string | null; itemIds: string[]; photos: WorkPhoto[]; supplies: SupplyView[] };
 
 function findPhotos(tx: Tx, workIds: string[]): Promise<WorkPhoto[]> {
     return tx
@@ -40,7 +41,9 @@ export async function findWorks(tx: Tx, appointmentId: string): Promise<Work[]> 
         .from(appointmentItems)
         .where(eq(appointmentItems.appointmentId, appointmentId))
         .orderBy(asc(appointmentItems.startAt));
-    const photos = await findPhotos(tx, rows.map(({ id }) => id));
+    const workIds = rows.map(({ id }) => id);
+    const photos = await findPhotos(tx, workIds);
+    const supplies = await suppliesByWork(tx, workIds);
     // En el orden en que se hicieron; al final, los que se quedaron sin servicios.
     const position = (work: { id: string }) => {
         const index = items.findIndex(({ workId }) => workId === work.id);
@@ -52,7 +55,13 @@ export async function findWorks(tx: Tx, appointmentId: string): Promise<Work[]> 
             ...work,
             itemIds: items.filter(({ workId }) => workId === work.id).map(({ id }) => id),
             photos: photos.filter(({ workId }) => workId === work.id),
+            supplies: supplies(work.id),
         }));
+}
+
+async function suppliesByWork(tx: Tx, workIds: string[]) {
+    const found = await findSupplies(tx, workIds);
+    return (id: string): SupplyView[] => found.filter(({ workId }) => workId === id).map(({ workId, ...supply }) => supply);
 }
 
 /** Los de turnos completados, del más nuevo al más viejo. Con `ownerId`, solo donde atendió esa persona. */
@@ -112,7 +121,9 @@ export async function listCompletedWorks(
         .orderBy(desc(found.startAt), asc(found.id))
         .limit(pageSize)
         .offset((page - 1) * pageSize);
-    const photos = await findPhotos(tx, rows.map(({ id }) => id));
+    const workIds = rows.map(({ id }) => id);
+    const photos = await findPhotos(tx, workIds);
+    const supplies = await suppliesByWork(tx, workIds);
     // Los del turno entero, para saber si lo comparte con alguien más.
     const items = await tx
         .select({
@@ -153,6 +164,7 @@ export async function listCompletedWorks(
                     ...((!ownerId || professionalId === ownerId) && { price }),
                 })),
             photos: photos.filter(({ workId }) => workId === row.id),
+            supplies: supplies(row.id),
         })),
     };
 }
@@ -175,7 +187,7 @@ export async function saveWork(tx: Tx, businessId: string, appointmentId: string
         .onConflictDoUpdate({ target: [works.businessId, works.id], set: { notes } });
 }
 
-/** Ya sin servicios ni fotos. */
+/** Ya sin servicios, fotos ni insumos. */
 export async function deleteWorks(tx: Tx, ids: string[]) {
     await tx.delete(works).where(inArray(works.id, ids));
 }
