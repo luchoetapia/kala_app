@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { photoDownloadUrl, photoFileName } from '../src/panel/appointments/appointmentLabels.ts'
+import { photoDownloadUrl, photoFileName, photoTag } from '../src/panel/appointments/appointmentLabels.ts'
 import type { CompletedWork } from '../src/panel/works/useWorks.ts'
 import { byMonth, chargedLabel, coverPhotos, teamLabel } from '../src/panel/works/workLabels.ts'
 
@@ -47,4 +47,8 @@ test('descargar la foto le pone nombre, tipo y número', () => {
   const photos = [photo('before', 'a'), { id: 'b', kind: 'after' as const, url }]
   assert.equal(photoDownloadUrl(photos, photos[1], 'juli-2027-01-05'), `${url}&download=juli-2027-01-05-2-despues.webp`)
   assert.equal(photoDownloadUrl(photos, photos[0], 'juli'), undefined)
+})
+
+test('una foto suelta no lleva etiqueta', () => {
+  assert.deepEqual((['other', 'before', 'after'] as const).map(photoTag), [null, 'Antes', 'Después'])
 })

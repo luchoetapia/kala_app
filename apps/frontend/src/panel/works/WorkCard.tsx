@@ -1,6 +1,6 @@
 import { Card } from '../../common/components/Card.tsx'
 import { formatDate } from '../../common/helpers/format.ts'
-import { clientName, PHOTO_LABELS, servicesLabel } from '../appointments/appointmentLabels.ts'
+import { clientName, photoTag, servicesLabel } from '../appointments/appointmentLabels.ts'
 import { usePanel } from '../usePanel.ts'
 import type { CompletedWork } from './useWorks.ts'
 import { chargedLabel, coverPhotos, teamLabel } from './workLabels.ts'
@@ -32,7 +32,7 @@ export function WorkCard({ work, onOpen }: { work: CompletedWork; onOpen: () => 
               ) : (
                 <span className="absolute inset-0 grid place-items-center px-2 text-center text-sm text-gray">No se pudo cargar</span>
               )}
-              <span className={`${tag} bottom-2 left-2`}>{PHOTO_LABELS[kind]}</span>
+              {photoTag(kind) && <span className={`${tag} bottom-2 left-2`}>{photoTag(kind)}</span>}
             </span>
           ))}
           {extra > 0 && (

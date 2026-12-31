@@ -13,7 +13,13 @@ export const STATUS_LABELS: Record<AppointmentStatus, string> = {
   absent: 'No vino',
 }
 
-export const PHOTO_LABELS: Record<PhotoKind, string> = { before: 'Antes', after: 'Después', other: 'Otra' }
+export const PHOTO_LABELS: Record<PhotoKind, string> = { before: 'Antes', after: 'Después', other: 'Foto' }
+
+/** Una suelta no lleva etiqueta: para quien no hace comparaciones sería ruido. */
+export const photoTag = (kind: PhotoKind) => (kind === 'other' ? null : PHOTO_LABELS[kind])
+
+/** Para los lectores de pantalla: "la foto", o "la foto: antes". */
+export const photoName = (kind: PhotoKind) => (kind === 'other' ? 'la foto' : `la foto: ${PHOTO_LABELS[kind].toLowerCase()}`)
 
 /** Cómo se ve en la agenda: con el color del negocio, lleno si ya se hizo y en el borde si está confirmado. */
 export const STATUS_LOOKS: Record<AppointmentStatus, string> = {

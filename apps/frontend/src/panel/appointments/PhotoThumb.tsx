@@ -1,6 +1,6 @@
 import type { PhotoKind } from '@kala_app/shared'
 import { Icon } from '../../common/components/Icon.tsx'
-import { PHOTO_LABELS } from './appointmentLabels.ts'
+import { photoName, photoTag } from './appointmentLabels.ts'
 
 type Props = {
   kind: PhotoKind
@@ -14,7 +14,7 @@ type Props = {
 
 /** Una foto con su tipo; al tocarla se amplía. */
 export function PhotoThumb({ kind, url, large, onOpen, downloadUrl }: Props) {
-  const label = PHOTO_LABELS[kind]
+  const label = photoTag(kind)
   const content = (
     <>
       {url ? (
@@ -22,7 +22,9 @@ export function PhotoThumb({ kind, url, large, onOpen, downloadUrl }: Props) {
       ) : (
         <span className="grid size-full place-items-center px-2 pb-6 text-center text-sm leading-tight text-gray">No se pudo cargar</span>
       )}
-      <span className="absolute bottom-1.5 left-1.5 rounded-md bg-ink/80 px-1.5 text-sm font-semibold text-white">{label}</span>
+      {label && (
+        <span className="absolute bottom-1.5 left-1.5 rounded-md bg-ink/80 px-1.5 text-sm font-semibold text-white">{label}</span>
+      )}
     </>
   )
   const look = `relative block ${large ? 'aspect-square w-full' : 'size-26'} overflow-hidden rounded-xl border border-line bg-mist`
@@ -31,7 +33,7 @@ export function PhotoThumb({ kind, url, large, onOpen, downloadUrl }: Props) {
     <div className="relative">
       <button
         type="button"
-        aria-label={`Ampliar la foto: ${label.toLowerCase()}`}
+        aria-label={`Ampliar ${photoName(kind)}`}
         onClick={onOpen}
         className={`${look} cursor-pointer transition hover:ring-2 hover:ring-brand-edge motion-reduce:transition-none`}
       >
@@ -40,7 +42,7 @@ export function PhotoThumb({ kind, url, large, onOpen, downloadUrl }: Props) {
       {downloadUrl && (
         <a
           href={downloadUrl}
-          aria-label={`Descargar la foto: ${label.toLowerCase()}`}
+          aria-label={`Descargar ${photoName(kind)}`}
           title="Descargar"
           className="absolute top-1.5 right-1.5 grid size-10 place-items-center rounded-lg bg-ink/80 text-white transition-colors after:absolute after:-inset-1 hover:bg-ink motion-reduce:transition-none"
         >
