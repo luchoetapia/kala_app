@@ -10,7 +10,7 @@ import { useSubmit } from '../../common/helpers/useSubmit.ts'
 import { ContactMenu } from '../clients/ContactMenu.tsx'
 import { useNow } from '../useNow.ts'
 import { usePanel } from '../usePanel.ts'
-import { clientName, originLabel, photoFileName, servicesLabel, STATUS_LABELS, whenLabel } from './appointmentLabels.ts'
+import { clientName, originLabel, photoDownloadUrl, photoFileName, servicesLabel, STATUS_LABELS, whenLabel } from './appointmentLabels.ts'
 import { CompletionForm } from './CompletionForm.tsx'
 import { ConflictsModal } from './ConflictsModal.tsx'
 import { PhotoThumb } from './PhotoThumb.tsx'
@@ -222,7 +222,12 @@ function WorkSection({ work: { notes, photos }, title, fileName }: { work: Work;
           <ul className="flex flex-wrap gap-2.5">
             {photos.map((photo) => (
               <li key={photo.id}>
-                <PhotoThumb kind={photo.kind} url={photo.url} onOpen={() => setEnlarged(photo.id)} />
+                <PhotoThumb
+                  kind={photo.kind}
+                  url={photo.url}
+                  onOpen={() => setEnlarged(photo.id)}
+                  downloadUrl={photoDownloadUrl(photos, photo, fileName)}
+                />
               </li>
             ))}
           </ul>

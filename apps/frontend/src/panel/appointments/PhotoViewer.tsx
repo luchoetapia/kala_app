@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Button } from '../../common/components/Button.tsx'
 import { Icon } from '../../common/components/Icon.tsx'
 import { useDialog } from '../../common/helpers/useDialog.ts'
-import { PHOTO_LABELS } from './appointmentLabels.ts'
+import { PHOTO_LABELS, photoDownloadUrl } from './appointmentLabels.ts'
 import type { Work } from './useAppointments.ts'
 
 type Props = {
@@ -25,9 +25,6 @@ export function PhotoViewer({ photos, startId, fileName, onClose }: Props) {
 
   const label = PHOTO_LABELS[photo.kind]
   const move = (step: number) => setId(shown[(index + step + shown.length) % shown.length].id)
-  const extension = new URL(photo.url!).pathname.split('.').pop()
-  // `download` es de Supabase: sin eso el navegador abre la foto en vez de guardarla.
-  const downloadUrl = `${photo.url}&download=${fileName}-${index + 1}-${label.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()}.${extension}`
 
   return (
     <dialog
@@ -47,7 +44,7 @@ export function PhotoViewer({ photos, startId, fileName, onClose }: Props) {
           {shown.length > 1 && ` ${index + 1} de ${shown.length}`}
         </p>
         <a
-          href={downloadUrl}
+          href={photoDownloadUrl(photos, photo, fileName)}
           className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-current px-4 font-semibold transition-colors hover:bg-hover hover:text-on-hover"
         >
           <Icon name="download" className="size-5" />

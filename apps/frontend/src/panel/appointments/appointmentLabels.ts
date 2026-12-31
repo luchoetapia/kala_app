@@ -51,6 +51,18 @@ export const photoFileName = (name: string, startAt: string, timeZone: string) =
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-/, '')
 
+type Photo = { id: string; kind: PhotoKind; url: string | null }
+
+/** El enlace para guardarla, como julieta-sosa-2027-01-05-1-antes.jpg. El número distingue a las del mismo tipo. */
+export function photoDownloadUrl(photos: Photo[], { id, kind, url }: Photo, fileName: string) {
+  if (!url) return undefined
+  const position = photos.findIndex((photo) => photo.id === id) + 1
+  const type = PHOTO_LABELS[kind].normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+  const extension = new URL(url).pathname.split('.').pop()
+  // `download` es de Supabase: sin eso el navegador abre la foto en vez de guardarla.
+  return `${url}&download=${fileName}-${position}-${type}.${extension}`
+}
+
 /** Del 28 de diciembre al 3 de enero */
 export function weekLabel(monday: string, sunday: string) {
   const sameMonth = monday.slice(0, 7) === sunday.slice(0, 7)

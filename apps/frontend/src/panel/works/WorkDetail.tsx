@@ -4,7 +4,7 @@ import { Button } from '../../common/components/Button.tsx'
 import { Modal, ModalBody, ModalFooter } from '../../common/components/Modal.tsx'
 import { dayOf } from '../../common/helpers/calendar.ts'
 import { formatMoney } from '../../common/helpers/format.ts'
-import { clientName, photoFileName, whenLabel } from '../appointments/appointmentLabels.ts'
+import { clientName, photoDownloadUrl, photoFileName, whenLabel } from '../appointments/appointmentLabels.ts'
 import type { AppointmentLink } from '../appointments/AppointmentsPage.tsx'
 import { CompletionForm } from '../appointments/CompletionForm.tsx'
 import { PhotoThumb } from '../appointments/PhotoThumb.tsx'
@@ -23,6 +23,7 @@ export function WorkDetail({ work, canEdit, onClose }: Props) {
   const [editing, setEditing] = useState(false)
   const { notes, photos, items, isShared, appointmentId, startAt } = work
   const name = clientName(work)
+  const fileName = photoFileName(name, startAt, timezone)
 
   if (editing) return <EditWork appointmentId={appointmentId} onClose={onClose} onBack={() => setEditing(false)} />
 
@@ -36,10 +37,16 @@ export function WorkDetail({ work, canEdit, onClose }: Props) {
         )}
         {photos.length > 0 && (
           <ul className="grid grid-cols-6 gap-2.5">
-            {photos.map(({ id, kind, url }, i) => (
+            {photos.map((photo, i) => (
               // Las dos primeras, más grandes.
-              <li key={id} className={photos.length === 1 ? 'col-span-6' : i < 2 ? 'col-span-3' : 'col-span-2'}>
-                <PhotoThumb large kind={kind} url={url} onOpen={() => setEnlarged(id)} />
+              <li key={photo.id} className={photos.length === 1 ? 'col-span-6' : i < 2 ? 'col-span-3' : 'col-span-2'}>
+                <PhotoThumb
+                  large
+                  kind={photo.kind}
+                  url={photo.url}
+                  onOpen={() => setEnlarged(photo.id)}
+                  downloadUrl={photoDownloadUrl(photos, photo, fileName)}
+                />
               </li>
             ))}
           </ul>
@@ -76,7 +83,7 @@ export function WorkDetail({ work, canEdit, onClose }: Props) {
         <PhotoViewer
           photos={photos}
           startId={enlarged}
-          fileName={photoFileName(name, startAt, timezone)}
+          fileName={fileName}
           onClose={() => setEnlarged(null)}
         />
       )}

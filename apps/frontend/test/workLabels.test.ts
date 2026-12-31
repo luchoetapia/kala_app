@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { photoFileName } from '../src/panel/appointments/appointmentLabels.ts'
+import { photoDownloadUrl, photoFileName } from '../src/panel/appointments/appointmentLabels.ts'
 import type { CompletedWork } from '../src/panel/works/useWorks.ts'
 import { byMonth, chargedLabel, coverPhotos, teamLabel } from '../src/panel/works/workLabels.ts'
 
@@ -37,4 +37,11 @@ test('agrupa por el mes del negocio, no el de UTC', () => {
 
 test('el nombre de la foto sirve en cualquier equipo', () => {
   assert.equal(photoFileName('Ñata Pérez / "Lola"', '2027-01-01T01:00:00Z', ZONE), 'nata-perez-lola-2026-12-31')
+})
+
+test('descargar la foto le pone nombre, tipo y número', () => {
+  const url = 'https://storage/object/sign/trabajos/a/works/x.webp?token=t'
+  const photos = [photo('before', 'a'), { id: 'b', kind: 'after' as const, url }]
+  assert.equal(photoDownloadUrl(photos, photos[1], 'juli-2027-01-05'), `${url}&download=juli-2027-01-05-2-despues.webp`)
+  assert.equal(photoDownloadUrl(photos, photos[0], 'juli'), undefined)
 })
