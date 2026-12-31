@@ -1,4 +1,4 @@
-import { LOSS_REASONS, PRODUCT_TRACKINGS } from '@kala_app/shared';
+import { LOSS_REASONS, MOVEMENT_KINDS, PRODUCT_TRACKINGS } from '@kala_app/shared';
 import { sql } from 'drizzle-orm';
 import {
     boolean,
@@ -112,7 +112,7 @@ export const stockMovements = pgTable(
             .references(() => businesses.id, { onDelete: 'cascade' }),
         id: uuid('id').notNull(),
         productId: uuid('product_id').notNull(),
-        kind: text('kind', { enum: ['initial', 'purchase', 'use', 'loss', 'adjustment'] }).notNull(),
+        kind: text('kind', { enum: MOVEMENT_KINDS }).notNull(),
         // Cambios con signo sobre el stock y los empezados.
         quantity: quantity('quantity').notNull(),
         openQuantity: integer('open_quantity').notNull(),

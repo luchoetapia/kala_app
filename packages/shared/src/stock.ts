@@ -70,3 +70,42 @@ export type ProductView = {
     /** Mientras tenga solo la carga inicial. */
     canDelete: boolean;
 };
+
+/** `isOpen`: de un envase empezado. */
+export const lossSchema = (tracking: ProductTracking) =>
+    z.object({
+        reason: z.enum(LOSS_REASONS),
+        quantity: quantitySchema(tracking).positive(),
+        isOpen: tracking === 'container' ? z.boolean() : z.literal(false),
+        note: z.string().trim().min(1).max(200).nullable(),
+    });
+export type Loss = z.infer<ReturnType<typeof lossSchema>>;
+
+/** Lo que hay de verdad. */
+export const countProductSchema = (tracking: ProductTracking) =>
+    z.object({ quantity: quantitySchema(tracking), openQuantity: tracking === 'container' ? countSchema : z.literal(0) });
+export type ProductCount = z.infer<ReturnType<typeof countProductSchema>>;
+
+export const MOVEMENT_KINDS = ['initial', 'purchase', 'use', 'loss', 'adjustment'] as const;
+export type MovementKind = (typeof MOVEMENT_KINDS)[number];
+
+export type MovementView = {
+    id: string;
+    kind: MovementKind;
+    /** Cuánto cambió, con signo: el stock (por envase, los nuevos) y los empezados. */
+    quantity: number;
+    openQuantity: number;
+    reason: LossReason | null;
+    note: string | null;
+    supplier: string | null;
+    /** El día, como 2027-01-05. */
+    occurredOn: string;
+    /** Revierte a otro: una compra o una pérdida anulada. */
+    isReversal: boolean;
+    /** Solo las pérdidas: una compra se anula desde su gasto. */
+    canVoid: boolean;
+};
+/** Los últimos. */
+export type RecentMovements = { items: MovementView[]; hasMore: boolean };
+/** Los de un día, y el anterior que tenga alguno. */
+export type DayMovements = { items: MovementView[]; previousDate: string | null };

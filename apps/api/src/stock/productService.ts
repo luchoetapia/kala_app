@@ -1,12 +1,19 @@
-import { type CreateProduct, productsQuerySchema, type ProductView, type UpdateProduct } from '@kala_app/shared';
+import { type CreateProduct, type Loss, type ProductCount, productsQuerySchema, type ProductView, type UpdateProduct } from '@kala_app/shared';
 import { z } from 'zod';
 
 import { assertActive, assertOwner, assertWritable } from '../access/assert.js';
 import type { Ctx } from '../business/context.js';
 import { getToday } from '../business/getToday.js';
 import { ConflictError } from '../ConflictError.js';
-import { withBusiness } from '../db/withBusiness.js';
-import { moveStock } from './movementRepository.js';
+import { type Tx, withBusiness } from '../db/withBusiness.js';
+import {
+    findMovement,
+    isReversed,
+    listDayMovements,
+    listRecentMovements,
+    moveStock,
+    reverse,
+} from './movementRepository.js';
 import { Product } from './Product.js';
 import {
     deleteProduct,
@@ -74,4 +81,61 @@ export async function removeProduct(ctx: Ctx, id: string) {
         await deleteProduct(tx, productId);
         return true;
     });
+}
+
+/** null si el negocio no tiene ese insumo. */
+export const loseProduct = (ctx: Ctx, id: string, input: Loss) =>
+    changeStock(ctx, id, async (_tx, product) => ({ ...product.lose(input), kind: 'loss' }));
+
+/** Guarda la diferencia con lo que hay de verdad. null si el negocio no tiene ese insumo. */
+export const countProduct = (ctx: Ctx, id: string, input: ProductCount) =>
+    changeStock(ctx, id, async (_tx, product) => {
+        const change = product.count(input);
+        return change && { ...change, kind: 'adjustment' };
+    });
+
+/** Le hace un movimiento contrario. null si el negocio no tiene ese insumo o esa pérdida. */
+export function voidLoss(ctx: Ctx, id: string, lossId: string) {
+    const movementId = z.uuid().parse(lossId);
+    return changeStock(ctx, id, async (tx, product) => {
+        const loss = await findMovement(tx, product.id, movementId);
+        if (!loss) return 'not_found';
+        if (loss.kind !== 'loss' || loss.reversesId || (await isReversed(tx, movementId))) throw new ConflictError('movement_closed');
+        const { reason, note, unitCost } = loss;
+        return { ...reverse(loss), kind: 'loss', reason, note, unitCost, reversesId: movementId };
+    });
+}
+
+type NewMovement = Omit<Parameters<typeof moveStock>[3], 'occurredOn' | 'createdBy'>;
+
+/** `next` recibe el insumo bloqueado y dice qué movimiento hacer; null es ninguno. */
+async function changeStock(ctx: Ctx, id: string, next: (tx: Tx, product: Product) => Promise<NewMovement | 'not_found' | null>) {
+    assertOwner(ctx);
+    assertWritable(ctx);
+    const productId = z.uuid().parse(id);
+    return withBusiness(ctx.businessId, async (tx) => {
+        const product = await findProductForUpdate(tx, productId);
+        const movement = product && (await next(tx, product));
+        if (!product || movement === 'not_found') return null;
+        if (movement) {
+            const occurredOn = await getToday(tx, ctx.businessId);
+            await moveStock(tx, ctx.businessId, product, { ...movement, occurredOn, createdBy: ctx.userId });
+        }
+        return findProductView(tx, productId);
+    });
+}
+
+/** Los últimos 20. null si el negocio no tiene ese insumo. */
+export const getRecentMovements = (ctx: Ctx, id: string) => readMovements(ctx, id, listRecentMovements);
+
+/** Los de un día. null si el negocio no tiene ese insumo. */
+export function getDayMovements(ctx: Ctx, id: string, date: string) {
+    const day = z.iso.date().parse(date);
+    return readMovements(ctx, id, (tx, productId) => listDayMovements(tx, productId, day));
+}
+
+async function readMovements<T>(ctx: Ctx, id: string, read: (tx: Tx, productId: string) => Promise<T>) {
+    assertOwner(ctx);
+    const productId = z.uuid().parse(id);
+    return withBusiness(ctx.businessId, async (tx) => ((await findProductView(tx, productId)) ? read(tx, productId) : null));
 }
