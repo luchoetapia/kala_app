@@ -16,6 +16,7 @@ import { withBusiness } from '../db/withBusiness.js';
 import { sendEmail } from '../email/sendEmail.js';
 import { sendInvitationEmail } from '../email/sendInvitationEmail.js';
 import { env } from '../env.js';
+import { createInitialCategories } from '../expenses/initialCategories.js';
 import { linkInvitedUser } from '../professionals/professionalRepository.js';
 import { acceptTerms } from '../terms/termsService.js';
 
@@ -144,9 +145,10 @@ export const auth = betterAuth({
                 afterCreateOrganization: async ({ organization: { id } }) => {
                     const fullAccessUntil = new Date(Date.now() + TRIAL_MS);
                     try {
-                        await withBusiness(id, (tx) =>
-                            tx.insert(subscriptions).values({ businessId: id, planKey: 'esencial', fullAccessUntil }),
-                        );
+                        await withBusiness(id, async (tx) => {
+                            await tx.insert(subscriptions).values({ businessId: id, planKey: 'esencial', fullAccessUntil });
+                            await createInitialCategories(tx, id);
+                        });
                     } catch (error) {
                         // Sin suscripción quedaría inservible, y por el límite no podría crear otro.
                         await db.delete(authSchema.businesses).where(eq(authSchema.businesses.id, id));

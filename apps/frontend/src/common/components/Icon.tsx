@@ -15,6 +15,7 @@ const icons = {
     </>
   ),
   box: <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9" />,
+  receipt: <path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2zM9.5 8.5h5M9.5 12.5h5" />,
   clients: (
     <>
       <circle cx="9" cy="8" r="3.5" />

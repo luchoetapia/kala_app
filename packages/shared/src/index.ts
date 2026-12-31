@@ -3,6 +3,7 @@ export * from './appointment.js';
 export * from './business.js';
 export * from './client.js';
 export * from './customField.js';
+export * from './expense.js';
 export * from './image.js';
 export * from './localTime.js';
 export * from './pagination.js';

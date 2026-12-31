@@ -10,6 +10,7 @@ export const SECTIONS: Section[] = [
   { path: '/panel/trabajos', label: 'Trabajos realizados', icon: 'work' },
   { path: '/panel/servicios', label: 'Servicios', icon: 'tag' },
   { path: '/panel/insumos', label: 'Stock de insumos', icon: 'box' },
+  { path: '/panel/gastos', label: 'Gastos', icon: 'receipt', ownerOnly: true },
   { path: '/panel/clientes', label: 'Clientes', icon: 'clients' },
   { path: '/panel/profesionales', label: 'Profesionales', icon: 'badge', ownerOnly: true },
 ]

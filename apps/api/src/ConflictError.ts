@@ -12,7 +12,10 @@ type ConflictCode =
     | 'appointment_closed'
     | 'invalid_status_change'
     | 'client_has_history'
-    | 'too_many_photos';
+    | 'too_many_photos'
+    | 'expense_closed'
+    | 'category_protected'
+    | 'category_unavailable';
 
 /** El pedido es válido, pero choca con lo que ya hay guardado. */
 export class ConflictError extends Error {
