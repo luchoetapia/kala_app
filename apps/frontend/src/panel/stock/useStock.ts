@@ -1,6 +1,8 @@
 import type {
   CreateProduct,
+  CreatePurchase,
   DayMovements,
+  ExpenseView,
   Loss,
   Paginated,
   ProductCount,
@@ -11,6 +13,7 @@ import type {
 } from '@kala_app/shared'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiService } from '../../common/services/apiService.ts'
+import { useExpensesKey } from '../expenses/useExpenses.ts'
 import { usePanel } from '../usePanel.ts'
 
 // Lleva el negocio: al cambiar de cuenta no se ven los datos de la anterior.
@@ -38,6 +41,23 @@ export function useProduct(product: ProductView) {
     placeholderData: product,
     // Al volver a abrirla, lo del listado es más nuevo que lo que quedaría guardado.
     gcTime: 0,
+  })
+}
+
+/** Uno del que solo se sabe el id. Sin id no pide nada. */
+export function useProductById(id?: string) {
+  return useQuery({
+    queryKey: [...useStockKey(), 'one', id],
+    queryFn: ({ signal }) => apiService.get<ProductView>(`/products/${id}`, { signal }),
+    enabled: !!id,
+  })
+}
+
+export function useSuppliers() {
+  return useQuery({
+    queryKey: [...useStockKey(), 'suppliers'],
+    // Solo son sugerencias: si fallan, se escribe el proveedor.
+    queryFn: ({ signal }) => apiService.get<string[]>('/suppliers', { signal, silent: true }),
   })
 }
 
@@ -89,5 +109,23 @@ export function useSaveProduct() {
       // La ficha abierta ya no existe: solo se vuelve a pedir el listado.
       await queryClient.invalidateQueries({ queryKey: [...queryKey, 'list'] })
     },
+  }
+}
+
+/** Una compra cambia el stock y los gastos juntos. */
+export function useSavePurchase() {
+  const queryClient = useQueryClient()
+  const keys = [useStockKey(), useExpensesKey()]
+
+  async function save<T>(request: Promise<T>) {
+    const saved = await request
+    await Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })))
+    return saved
+  }
+
+  return {
+    create: (purchase: CreatePurchase, successMessage: string) =>
+      save(apiService.post<ExpenseView>('/purchases', purchase, { successMessage })),
+    cancel: (id: string) => save(apiService.put(`/purchases/${id}/void`)),
   }
 }

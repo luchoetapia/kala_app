@@ -88,7 +88,7 @@ describe('compras', () => {
             paidOn: '2027-01-04',
             dueOn: null,
             method: 'transfer',
-            purchase: { productId: product.id, quantity: 4, unit: null, supplier: 'Distribuidora Sur' },
+            purchase: { productId: product.id, quantity: 4, unit: null, supplier: 'Distribuidora Sur', purchasedOn: '2027-01-04' },
         });
         expect(await month()).toEqual([expense]);
         expect((await productsApi('GET', `/${product.id}/movements/2027-01-04`)).body.items).toMatchObject([

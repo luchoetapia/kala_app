@@ -60,7 +60,14 @@ export type ExpenseView = {
     /** Salió de un gasto fijo: el monto se confirma al pagarlo. */
     isEstimated: boolean;
     /** La compra de insumos que lo creó. `unit` es null si es por envase. */
-    purchase: { id: string; productId: string; quantity: number; unit: string | null; supplier: string | null } | null;
+    purchase: {
+        id: string;
+        productId: string;
+        quantity: number;
+        unit: string | null;
+        supplier: string | null;
+        purchasedOn: string;
+    } | null;
 };
 
 export const recurringExpenseSchema = z.object({

@@ -2,7 +2,7 @@ import type { MovementView } from '@kala_app/shared'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { costLabel, minLabel, movementLine, stockLabel, trackingLabel } from '../src/panel/stock/stockLabels.ts'
+import { boughtLabel, costLabel, minLabel, movementLine, stockLabel, trackingLabel } from '../src/panel/stock/stockLabels.ts'
 
 const container = (stock: number, openCount = 0) => ({ tracking: 'container', unit: null, stock, openCount }) as const
 const amount = (stock: number, unit = 'ml') => ({ tracking: 'amount', unit, stock, openCount: 0 }) as const
@@ -49,6 +49,9 @@ test('nombra la forma de contar, el mínimo y el costo', () => {
   assert.equal(trackingLabel(amount(0, 'pares')), 'Por cantidad, en pares')
   assert.equal(minLabel(container(0), 2), '2 nuevos')
   assert.equal(minLabel(amount(0), 500), '500 ml')
+  assert.equal(boughtLabel(null, 1), '1 envase')
+  assert.equal(boughtLabel(null, 4), '4 envases')
+  assert.equal(boughtLabel('ml', 2000), '2.000 ml')
   assert.equal(costLabel(container(0), 8500), '$8.500')
   assert.equal(costLabel(amount(0), 9.5), '$9,50 por ml')
   assert.equal(costLabel(amount(0, 'unidades'), 120), '$120 por unidad')

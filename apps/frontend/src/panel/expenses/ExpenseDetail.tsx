@@ -6,17 +6,18 @@ import { Modal, ModalBody, ModalFooter } from '../../common/components/Modal.tsx
 import { formatDay } from '../../common/helpers/calendar.ts'
 import { formatMoney } from '../../common/helpers/format.ts'
 import { FactList } from '../components/FactList.tsx'
+import { boughtLabel } from '../stock/stockLabels.ts'
 import { useToday } from '../useNow.ts'
 import { isOverdue, METHOD_LABELS } from './expenseLabels.ts'
 import { useSaveExpense } from './useExpenses.ts'
 
-type Props = { expense: ExpenseView; onClose: () => void; onEdit: () => void; onPay: () => void }
+type Props = { expense: ExpenseView; onClose: () => void; onEdit: () => void; onPay: () => void; onVoidPurchase: () => void }
 
-export function ExpenseDetail({ expense, onClose, onEdit, onPay }: Props) {
+export function ExpenseDetail({ expense, onClose, onEdit, onPay, onVoidPurchase }: Props) {
   const today = useToday()
   const { cancel } = useSaveExpense()
   const [isVoiding, setIsVoiding] = useState(false)
-  const { description, category, amount, status, dueOn, paidOn, method, isEstimated } = expense
+  const { description, category, amount, status, dueOn, paidOn, method, isEstimated, purchase } = expense
   const isPending = status === 'pending'
 
   if (isVoiding) {
@@ -43,22 +44,30 @@ export function ExpenseDetail({ expense, onClose, onEdit, onPay }: Props) {
     ...(dueOn ? [['Vencimiento', formatDay(dueOn)]] : []),
     ...(paidOn ? [['Fecha de pago', formatDay(paidOn)]] : []),
     ...(method ? [['Medio de pago', METHOD_LABELS[method]]] : []),
+    ...(purchase ? [['Cantidad', boughtLabel(purchase.unit, purchase.quantity)]] : []),
+    ...(purchase?.supplier ? [['Proveedor', purchase.supplier]] : []),
   ]
 
   return (
     <Modal title={description} brand subtitle={category.name} onClose={onClose}>
       <ModalBody>
         <FactList facts={facts} />
+        {purchase && (
+          <p className="text-gray">Viene de una compra de insumos. Si la anulás, se saca también lo que sumó al stock.</p>
+        )}
       </ModalBody>
       <ModalFooter>
-        <Button variant="subtle" onClick={() => setIsVoiding(true)} className="mr-auto">
-          Anular
+        <Button variant="subtle" onClick={purchase ? onVoidPurchase : () => setIsVoiding(true)} className="mr-auto">
+          {purchase ? 'Anular compra' : 'Anular'}
         </Button>
         {isPending ? (
           <>
-            <Button variant="subtle" onClick={onEdit}>
-              Editar
-            </Button>
+            {/* El de una compra no se edita: tiene que coincidir con lo que costó. */}
+            {!purchase && (
+              <Button variant="subtle" onClick={onEdit}>
+                Editar
+              </Button>
+            )}
             <Button onClick={onPay}>Pagar</Button>
           </>
         ) : (

@@ -7,6 +7,8 @@ import { addMonths, formatDay } from '../../common/helpers/calendar.ts'
 import { formatMoney } from '../../common/helpers/format.ts'
 import { EmptyState } from '../components/EmptyState.tsx'
 import { LoadState } from '../components/LoadState.tsx'
+import { PurchaseForm } from '../stock/PurchaseForm.tsx'
+import { VoidPurchase } from '../stock/VoidPurchase.tsx'
 import { useToday } from '../useNow.ts'
 import { usePanel } from '../usePanel.ts'
 import { CategoriesModal } from './CategoriesModal.tsx'
@@ -23,13 +25,15 @@ import { useExpenses, useRecurringExpenses } from './useExpenses.ts'
 
 type Open =
   | { view: 'detail' | 'pay' | 'edit'; expense: ExpenseView }
-  | { view: 'new' | 'recurring' | 'categories' }
+  | { view: 'new' | 'recurring' | 'categories' | 'purchase' }
+  | { view: 'voidPurchase'; expense: ExpenseView }
   | { view: 'recurringForm'; recurring?: RecurringExpenseView }
   | { view: 'categoryForm'; category?: ExpenseCategoryView }
 
 export function ExpensesPage() {
   const { business } = usePanel()
-  const currentMonth = monthOf(useToday())
+  const today = useToday()
+  const currentMonth = monthOf(today)
   const [month, setMonth] = useState(currentMonth)
   const [categoryId, setCategoryId] = useState<string | null>(null)
   const [open, setOpen] = useState<Open | null>(null)
@@ -51,6 +55,11 @@ export function ExpensesPage() {
   const monthName = formatDay(`${month}-01`, 'monthYear')
   const move = (months: number) => setMonth(monthOf(addMonths(`${month}-01`, months)))
   const close = () => setOpen(null)
+  // Lo recién cargado puede ser de otro mes.
+  const showMonth = (saved: string) => {
+    setMonth(saved)
+    close()
+  }
 
   return (
     <div className="flex max-w-[1200px] flex-col gap-7">
@@ -59,11 +68,14 @@ export function ExpensesPage() {
         <Heading as="h1" size="md">
           Gastos
         </Heading>
-        <div className="flex gap-3 max-sm:w-full">
+        <div className="flex flex-wrap gap-3 max-sm:w-full">
           <Button variant="subtle" onClick={() => setOpen({ view: 'recurring' })} className="max-sm:flex-1">
             Gastos fijos
           </Button>
-          <Button onClick={() => setOpen({ view: 'new' })} className="max-sm:flex-1">
+          <Button variant="subtle" onClick={() => setOpen({ view: 'purchase' })} className="max-sm:flex-1">
+            Cargar compra
+          </Button>
+          <Button onClick={() => setOpen({ view: 'new' })} className="max-sm:w-full">
             Nuevo gasto
           </Button>
         </div>
@@ -166,11 +178,15 @@ export function ExpensesPage() {
         <ExpenseForm
           expense={open.view === 'edit' ? open.expense : undefined}
           onClose={close}
-          onSaved={(savedMonth) => {
-            setMonth(savedMonth)
-            close()
-          }}
+          onPurchase={() => setOpen({ view: 'purchase' })}
+          onSaved={showMonth}
         />
+      )}
+      {open?.view === 'purchase' && (
+        <PurchaseForm onClose={close} onDone={(expense) => (expense ? showMonth(monthOf(expense.paidOn ?? today)) : close())} />
+      )}
+      {open?.view === 'voidPurchase' && (
+        <VoidPurchase expense={open.expense} onClose={close} onBack={() => setOpen({ view: 'detail', expense: open.expense })} />
       )}
       {open?.view === 'recurring' && (
         <RecurringExpensesModal onClose={close} onEdit={(recurring) => setOpen({ view: 'recurringForm', recurring })} />
@@ -191,6 +207,7 @@ export function ExpensesPage() {
           onClose={close}
           onEdit={() => setOpen({ view: 'edit', expense: open.expense })}
           onPay={() => setOpen({ view: 'pay', expense: open.expense })}
+          onVoidPurchase={() => setOpen({ view: 'voidPurchase', expense: open.expense })}
         />
       )}
     </div>

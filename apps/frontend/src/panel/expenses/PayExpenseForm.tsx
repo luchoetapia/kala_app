@@ -21,7 +21,7 @@ export function PayExpenseForm({ expense, onClose }: { expense: ExpenseView; onC
   const { error, clearError, showErrors, formProps } = useFieldErrors(EXPENSE_MESSAGES)
 
   const { sending, onSubmit } = useSubmit(async (fields) => {
-    const result = payExpenseSchema.safeParse({ amount: parseMoney(fields.amount), method, paidOn })
+    const result = payExpenseSchema.safeParse({ amount: expense.purchase ? expense.amount : parseMoney(fields.amount), method, paidOn })
     const isFuture = paidOn > today
     if (!result.success || isFuture) {
       return showErrors([...(result.error?.issues ?? []), ...(isFuture ? [{ path: ['paidOn'] }] : [])])
@@ -43,7 +43,8 @@ export function PayExpenseForm({ expense, onClose }: { expense: ExpenseView; onC
               inputMode="decimal"
               autoComplete="off"
               error={error('amount')}
-              help={expense.isEstimated ? 'Es un estimado. Poné lo que dice la factura.' : undefined}
+              disabled={!!expense.purchase}
+              help={expense.purchase ? 'Es lo que costó la compra.' : expense.isEstimated ? 'Es un estimado. Poné lo que dice la factura.' : undefined}
             />
             <DateInput
               label="Fecha"

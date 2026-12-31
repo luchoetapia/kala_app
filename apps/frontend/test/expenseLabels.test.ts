@@ -15,6 +15,7 @@ const expense = (change: Partial<ExpenseView>): ExpenseView => ({
   paidOn: null,
   method: null,
   isEstimated: false,
+  purchase: null,
   ...change,
 })
 

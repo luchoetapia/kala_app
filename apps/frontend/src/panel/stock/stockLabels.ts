@@ -32,6 +32,10 @@ export const minLabel = (product: Counted, stockMin: number) => stockLabel({ ...
 export const costLabel = ({ tracking, unit }: Counted, cost: number) =>
   tracking === 'container' ? formatMoney(cost) : `${formatMoney(cost)} por ${unit === 'unidades' ? 'unidad' : unit}`
 
+/** Lo comprado: 4 envases, o 2.000 ml. Sin unidad es por envase. */
+export const boughtLabel = (unit: string | null, quantity: number) =>
+  unit === null ? count(quantity, 'envase', 'envases') : `${formatNumber(quantity)} ${unit}`
+
 function title({ kind, reason, isReversal }: MovementView) {
   if (kind === 'purchase') return isReversal ? 'Compra anulada' : 'Compra'
   if (kind === 'loss' && isReversal) return 'Pérdida anulada'

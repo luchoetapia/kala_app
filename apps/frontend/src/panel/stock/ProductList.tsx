@@ -1,13 +1,16 @@
 import type { ProductView } from '@kala_app/shared'
+import { Button } from '../../common/components/Button.tsx'
 import { Icon } from '../../common/components/Icon.tsx'
 import { stockLabel, trackingLabel } from './stockLabels.ts'
 
 type Props = {
   products: ProductView[]
   onOpen: (product: ProductView) => void
+  /** Sin esto no se muestra el botón. */
+  onBuy?: (product: ProductView) => void
 }
 
-export function ProductList({ products, onOpen }: Props) {
+export function ProductList({ products, onOpen, onBuy }: Props) {
   return (
     <ul className="border-b border-divider">
       {products.map((product) => (
@@ -23,10 +26,21 @@ export function ProductList({ products, onOpen }: Props) {
             </button>
             <p className="text-gray max-sm:hidden">{trackingLabel(product)}</p>
           </div>
-          <div className="max-w-[45%] text-right tabular-nums sm:w-56">
+          <div className="max-w-[38%] text-right tabular-nums sm:w-56">
             <p className={`text-[17px] font-semibold ${product.stock < 0 ? 'text-danger' : ''}`}>{stockLabel(product)}</p>
             {product.isLow && product.isActive && <p className="text-warning">Para reponer</p>}
           </div>
+          {onBuy && product.isActive && (
+            <Button
+              variant="subtle"
+              size="sm"
+              aria-label={`Comprar ${product.name}`}
+              onClick={() => onBuy(product)}
+              className="relative z-1"
+            >
+              Comprar
+            </Button>
+          )}
           <Icon name="chevronRight" className="size-5.5 flex-none text-gray max-sm:hidden" />
         </li>
       ))}

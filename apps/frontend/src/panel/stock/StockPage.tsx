@@ -14,6 +14,7 @@ import { LossForm } from './LossForm.tsx'
 import { ProductDetail } from './ProductDetail.tsx'
 import { ProductForm } from './ProductForm.tsx'
 import { ProductList } from './ProductList.tsx'
+import { PurchaseForm } from './PurchaseForm.tsx'
 import { useProducts } from './useStock.ts'
 
 const PAGE_SIZE = 20
@@ -30,7 +31,7 @@ const NOTHING: Record<ProductStatus, string> = {
   inactive: 'No hay insumos inactivos.',
 }
 
-type Open = { view: 'detail'; product: ProductView } | { view: 'form'; product?: ProductView } | { view: 'loss' }
+type Open = { view: 'detail'; product: ProductView } | { view: 'form'; product?: ProductView } | { view: 'loss' } | { view: 'purchase'; product?: ProductView }
 
 export function StockPage() {
   const { business } = usePanel()
@@ -65,6 +66,9 @@ export function StockPage() {
             </Button>
             <Button variant="subtle" onClick={() => setOpen({ view: 'loss' })} className="max-sm:flex-1">
               Cargar pérdida
+            </Button>
+            <Button onClick={() => setOpen({ view: 'purchase' })} className="max-sm:w-full">
+              Cargar compra
             </Button>
           </div>
         )}
@@ -111,7 +115,11 @@ export function StockPage() {
           </div>
           {data.total ? (
             <div aria-busy={isPlaceholderData}>
-              <ProductList products={data.items} onOpen={(product) => setOpen({ view: 'detail', product })} />
+              <ProductList
+                products={data.items}
+                onOpen={(product) => setOpen({ view: 'detail', product })}
+                onBuy={isOwner ? (product) => setOpen({ view: 'purchase', product }) : undefined}
+              />
             </div>
           ) : (
             <p role="status" className="text-lg wrap-anywhere text-muted">
@@ -131,6 +139,7 @@ export function StockPage() {
       )}
       {open?.view === 'form' && <ProductForm product={open.product} onClose={close} onSaved={close} />}
       {open?.view === 'loss' && <LossForm onClose={close} onDone={close} />}
+      {open?.view === 'purchase' && <PurchaseForm product={open.product} onClose={close} onDone={close} />}
     </div>
   )
 }

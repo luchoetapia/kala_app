@@ -12,6 +12,7 @@ import { CountForm } from './CountForm.tsx'
 import { LossForm } from './LossForm.tsx'
 import { MovementList } from './MovementList.tsx'
 import { MovementsModal } from './MovementsModal.tsx'
+import { PurchaseForm } from './PurchaseForm.tsx'
 import { costLabel, minLabel, stockLabel, trackingLabel } from './stockLabels.ts'
 import { useProduct, useRecentMovements, useSaveProduct } from './useStock.ts'
 
@@ -22,7 +23,7 @@ type Props = {
   onEdit?: (product: ProductView) => void
 }
 
-type View = 'detail' | 'loss' | 'count' | 'movements'
+type View = 'detail' | 'loss' | 'count' | 'movements' | 'purchase'
 
 /** Por qué hay que prestarle atención. */
 function warning(product: ProductView) {
@@ -62,6 +63,7 @@ export function ProductDetail({ product: listed, onClose, onEdit }: Props) {
   }
   if (view === 'loss') return <LossForm product={product} onClose={onClose} onDone={showDetail} />
   if (view === 'count') return <CountForm product={product} onClose={onClose} onDone={showDetail} />
+  if (view === 'purchase') return <PurchaseForm product={product} onClose={onClose} onDone={showDetail} />
   if (view === 'movements') {
     return <MovementsModal product={product} day={day} onDayChange={setDay} onVoid={setVoiding} onClose={onClose} onBack={showDetail} />
   }
@@ -135,9 +137,12 @@ export function ProductDetail({ product: listed, onClose, onEdit }: Props) {
       </ModalBody>
       <ModalFooter>
         {onEdit ? (
-          <Button variant="subtle" onClick={() => onEdit(product)}>
-            Editar
-          </Button>
+          <>
+            <Button variant="subtle" onClick={() => onEdit(product)}>
+              Editar
+            </Button>
+            {isActive && <Button onClick={() => setView('purchase')}>Cargar compra</Button>}
+          </>
         ) : (
           <Button onClick={onClose}>Listo</Button>
         )}

@@ -26,6 +26,7 @@ const selectViews = (tx: Tx) =>
                 quantity: purchases.quantity,
                 unit: products.unit,
                 supplier: suppliers.name,
+                purchasedOn: purchases.purchasedOn,
             },
         })
         .from(expenses)
