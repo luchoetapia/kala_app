@@ -168,7 +168,7 @@ export function ExpensesPage() {
             categories={byCategory}
             value={filter}
             onChange={setCategoryId}
-            help={isUpcoming ? 'Tocá una para filtrar.' : 'Pagado y pendiente. Tocá una para filtrar.'}
+            help='Tocá una para filtrar.'
             onEdit={() => setOpen({ view: 'categories' })}
           />
         </div>
