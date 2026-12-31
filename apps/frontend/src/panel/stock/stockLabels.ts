@@ -1,4 +1,4 @@
-import type { LossReason, MovementView, ProductView } from '@kala_app/shared'
+import type { LossReason, MovementView, ProductView, SupplyView } from '@kala_app/shared'
 import { formatMoney, formatNumber } from '../../common/helpers/format.ts'
 
 type Counted = Pick<ProductView, 'tracking' | 'unit'>
@@ -36,23 +36,40 @@ export const costLabel = ({ tracking, unit }: Counted, cost: number) =>
 export const boughtLabel = (unit: string | null, quantity: number) =>
   unit === null ? count(quantity, 'envase', 'envases') : `${formatNumber(quantity)} ${unit}`
 
+type Use = Pick<SupplyView, 'used' | 'isFinished' | 'quantity'> & { product: Counted }
+
+/** Cómo se usó en un trabajo: Uno empezado, se terminó, o 60 ml */
+export function supplyLabel({ used, isFinished, quantity, product }: Use) {
+  if (!used) return `${formatNumber(quantity!)} ${product.unit}`
+  const container = used === 'new' ? 'Uno nuevo' : 'Uno empezado'
+  if (isFinished) return `${container}, se terminó`
+  return used === 'new' ? `${container}, quedó empezado` : container
+}
+
 function title({ kind, reason, isReversal }: MovementView) {
   if (kind === 'purchase') return isReversal ? 'Compra anulada' : 'Compra'
   if (kind === 'loss' && isReversal) return 'Pérdida anulada'
   if (kind === 'loss') return reason === 'other' ? 'Pérdida' : `Pérdida: ${REASON_LABELS[reason!].toLowerCase()}`
-  return { initial: 'Carga inicial', adjustment: 'Corrección', use: 'Usado en un trabajo' }[kind]
+  if (kind === 'use') return isReversal ? 'Uso corregido' : 'Usado en un trabajo'
+  return { initial: 'Carga inicial', adjustment: 'Corrección' }[kind]
 }
 
 /** Qué pasó y cuánto cambió: Pérdida: se venció, −1 empezado */
 export function movementLine(movement: MovementView, product: Counted) {
-  const { kind, quantity, openQuantity } = movement
+  const { kind, quantity, openQuantity, isReversal } = movement
   if (kind === 'initial') {
     return { title: title(movement), change: stockLabel({ ...product, stock: quantity, openCount: openQuantity }) }
+  }
+  if (kind === 'use' && !isReversal && product.tracking === 'container') {
+    const used = quantity ? 'new' : 'open'
+    // Uno empezado que no se terminó no cambia el stock.
+    const isFinished = quantity + openQuantity < 0
+    return { title: title(movement), change: supplyLabel({ used, isFinished, quantity: null, product }) }
   }
   const signed = (value: number, label: string) => (value ? [`${value > 0 ? '+' : ''}${label}`] : [])
   const changes =
     product.tracking === 'amount'
       ? signed(quantity, `${formatNumber(quantity)} ${product.unit}`)
       : [...signed(quantity, countNew(quantity)), ...signed(openQuantity, countOpen(openQuantity))]
-  return { title: title(movement), change: changes.join(' y ') }
+  return { title: title(movement), change: changes.join(' y ') || 'Sin cambios' }
 }

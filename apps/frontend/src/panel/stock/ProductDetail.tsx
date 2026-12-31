@@ -35,7 +35,7 @@ function warning(product: ProductView) {
 
 export function ProductDetail({ product: listed, onClose, onEdit }: Props) {
   const { data: product = listed } = useProduct(listed)
-  const { name, tracking, stock, openCount, stockMin, lastUnitCost, isActive } = product
+  const { name, tracking, stock, openCount, stockMin, lastUnitCost, averageUses, isActive } = product
   const { voidLoss } = useSaveProduct()
   const recent = useRecentMovements(product.id, !!onEdit)
   const [view, setView] = useState<View>('detail')
@@ -75,6 +75,7 @@ export function ProductDetail({ product: listed, onClose, onEdit }: Props) {
           ['Empezados', formatNumber(openCount)],
         ]
       : [['Quedan', stockLabel(product)]]),
+    ...(averageUses === null ? [] : [['Un envase rinde, en promedio', averageUses === 1 ? '1 trabajo' : `unos ${averageUses} trabajos`]]),
     ...(stockMin === null ? [] : [['Avisa cuando quedan', minLabel(product, stockMin)]]),
     ...(lastUnitCost === null ? [] : [['Último costo', costLabel(product, lastUnitCost)]]),
   ]
