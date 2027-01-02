@@ -17,6 +17,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { createdAt, instant, kalaApp, money, ownBusiness } from '../columns.js';
+import { works } from './appointments.js';
 import { businesses, users } from './auth.js';
 
 const quantity = (name: string) => numeric(name, { precision: 12, scale: 2, mode: 'number' });
@@ -120,6 +121,8 @@ export const stockMovements = pgTable(
         reason: text('reason', { enum: LOSS_REASONS }),
         note: text('note'),
         purchaseId: uuid('purchase_id'),
+        // El trabajo en que se usó. Es lo único que se edita: si se reagrupan los servicios, sigue a su trabajo.
+        workId: uuid('work_id'),
         // El que revierte.
         reversesId: uuid('reverses_id'),
         occurredOn: date('occurred_on', { mode: 'string' }).notNull(),
@@ -140,11 +143,17 @@ export const stockMovements = pgTable(
             foreignColumns: [purchases.businessId, purchases.id],
         }),
         foreignKey({
+            name: 'stock_movements_work_fk',
+            columns: [t.businessId, t.workId],
+            foreignColumns: [works.businessId, works.id],
+        }),
+        foreignKey({
             name: 'stock_movements_reverses_fk',
             columns: [t.businessId, t.reversesId],
             foreignColumns: [t.businessId, t.id],
         }),
         unique('stock_movements_reverses_key').on(t.businessId, t.reversesId),
+        index('stock_movements_business_id_work_id_idx').on(t.businessId, t.workId),
         index('stock_movements_business_id_product_id_idx').on(t.businessId, t.productId, t.occurredOn),
         pgPolicy('stock_movements_own_business', { to: kalaApp, using: ownBusiness, withCheck: ownBusiness }),
     ],

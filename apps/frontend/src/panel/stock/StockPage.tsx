@@ -79,7 +79,7 @@ export function StockPage() {
       {isEmpty && (
         <EmptyState
           title={`Todavía no ${isOwner ? 'cargaste' : 'hay'} insumos`}
-          text={isOwner ? 'Empezá por los que más se te terminan. Después cargás tus compras y el stock se actualiza.' : undefined}
+          text={isOwner ? 'Empezá por los que más se te terminan. Después, al completar un turno, anotás cuáles usaste y el stock se actualiza.' : undefined}
         >
           {isOwner && <Button onClick={() => setOpen({ view: 'form' })}>Cargar el primer insumo</Button>}
         </EmptyState>

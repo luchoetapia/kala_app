@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { type DayMovements, type RecentMovements } from '@kala_app/shared';
 import { and, desc, eq, lt, max, sql } from 'drizzle-orm';
 
+import { appointments, works } from '../db/schema/appointments.js';
+import { clients } from '../db/schema/clients.js';
 import { products, purchases, stockMovements, suppliers } from '../db/schema/stock.js';
 import type { Tx } from '../db/withBusiness.js';
 import type { Product, StockChange } from './Product.js';
@@ -10,13 +12,17 @@ import type { Product, StockChange } from './Product.js';
 // Reciben la transacción de withBusiness: RLS filtra por negocio.
 
 type Movement = StockChange &
-    Pick<typeof stockMovements.$inferInsert, 'kind' | 'occurredOn' | 'createdBy' | 'unitCost' | 'reason' | 'note' | 'purchaseId' | 'reversesId'>;
+    Pick<typeof stockMovements.$inferInsert, 'kind' | 'occurredOn' | 'createdBy' | 'unitCost' | 'reason' | 'note' | 'purchaseId' | 'workId' | 'reversesId'>;
 
-/** El único camino para cambiar el stock. El insumo tiene que estar bloqueado. */
+/** El único camino para cambiar el stock. El insumo tiene que estar bloqueado. Devuelve cómo queda. */
 export async function moveStock(tx: Tx, businessId: string, product: Product, movement: Movement) {
-    const { stock, openCount } = product.move(movement).values;
-    await tx.insert(stockMovements).values({ ...movement, businessId, id: randomUUID(), productId: product.id, source: 'panel' });
+    const moved = product.move(movement);
+    const { stock, openCount } = moved.values;
+    // La hora real y no la de la transacción, para que varios juntos queden en orden.
+    const createdAt = sql`clock_timestamp()`;
+    await tx.insert(stockMovements).values({ ...movement, businessId, id: randomUUID(), productId: product.id, source: 'panel', createdAt });
     await tx.update(products).set({ stock, openCount }).where(eq(products.id, product.id));
+    return moved;
 }
 
 /** Los contrarios. */
@@ -54,13 +60,17 @@ const selectViews = (tx: Tx) =>
             reason: stockMovements.reason,
             note: stockMovements.note,
             supplier: suppliers.name,
+            client: clients.name,
             occurredOn: stockMovements.occurredOn,
             isReversal,
             canVoid,
         })
         .from(stockMovements)
         .leftJoin(purchases, and(eq(purchases.businessId, stockMovements.businessId), eq(purchases.id, stockMovements.purchaseId)))
-        .leftJoin(suppliers, and(eq(suppliers.businessId, purchases.businessId), eq(suppliers.id, purchases.supplierId)));
+        .leftJoin(suppliers, and(eq(suppliers.businessId, purchases.businessId), eq(suppliers.id, purchases.supplierId)))
+        .leftJoin(works, and(eq(works.businessId, stockMovements.businessId), eq(works.id, stockMovements.workId)))
+        .leftJoin(appointments, and(eq(appointments.businessId, works.businessId), eq(appointments.id, works.appointmentId)))
+        .leftJoin(clients, and(eq(clients.businessId, appointments.businessId), eq(clients.id, appointments.clientId)));
 
 const NEWEST_FIRST = [desc(stockMovements.occurredOn), desc(stockMovements.createdAt), desc(stockMovements.id)];
 const RECENT = 20;

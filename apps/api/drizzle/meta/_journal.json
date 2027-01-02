@@ -134,6 +134,13 @@
       "when": 1798734283396,
       "tag": "0018_stock",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798736930915,
+      "tag": "0019_work_supplies",
+      "breakpoints": true
     }
   ]
 }

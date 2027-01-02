@@ -68,6 +68,8 @@ export type ProductView = {
     isLow: boolean;
     /** null si nunca se compró o si no administra el negocio. */
     lastUnitCost: number | null;
+    /** En cuántos trabajos se usa cada envase, en promedio. null por cantidad, o si se terminaron menos de 3. */
+    averageUses: number | null;
     /** Mientras tenga solo la carga inicial. */
     canDelete: boolean;
 };
@@ -87,6 +89,60 @@ export const countProductSchema = (tracking: ProductTracking) =>
     z.object({ quantity: quantitySchema(tracking), openQuantity: tracking === 'container' ? countSchema : z.literal(0) });
 export type ProductCount = z.infer<ReturnType<typeof countProductSchema>>;
 
+/** Un insumo usado en un trabajo. `id` es el que ya estaba anotado; sin esto, uno nuevo. */
+export const supplySchema = z.union([
+    z.object({
+        id: z.uuid().optional(),
+        productId: z.uuid(),
+        /** De un envase nuevo o de uno que ya estaba empezado. */
+        used: z.enum(['new', 'open']),
+        isFinished: z.boolean(),
+    }),
+    z.object({ id: z.uuid().optional(), productId: z.uuid(), quantity: measureSchema.positive() }),
+]);
+export type SupplyInput = z.infer<typeof supplySchema>;
+
+/** Cuánto cambia el stock, con signo. Uno empezado que no se terminó no lo cambia, pero queda anotado. */
+export function supplyChange(supply: SupplyInput) {
+    if ('quantity' in supply) return { quantity: -supply.quantity, openQuantity: 0 };
+    return supply.used === 'new'
+        ? { quantity: -1, openQuantity: supply.isFinished ? 0 : 1 }
+        : { quantity: 0, openQuantity: supply.isFinished ? -1 : 0 };
+}
+
+export type SupplyView = {
+    id: string;
+    /** Con lo que queda ahora. */
+    product: Pick<ProductView, 'id' | 'name' | 'tracking' | 'unit' | 'stock' | 'openCount'>;
+    /** null si se cuenta por cantidad. */
+    used: 'new' | 'open' | null;
+    isFinished: boolean;
+    /** null si se cuenta por envase. */
+    quantity: number | null;
+};
+
+/** Lo guardado, como para mandarlo de nuevo sin cambios. */
+export const toSupplyInput = ({ id, product, used, isFinished, quantity }: SupplyView): SupplyInput =>
+    used ? { id, productId: product.id, used, isFinished } : { id, productId: product.id, quantity: quantity! };
+
+/** Lo que va a quedar de un insumo al guardar un turno. Lo que ya estaba anotado en él no se descuenta de nuevo. */
+export function stockAfter(product: SupplyView['product'], saved: SupplyView[], next: SupplyInput[]) {
+    const total = (supplies: SupplyInput[]) =>
+        supplies
+            .filter(({ productId }) => productId === product.id)
+            .map(supplyChange)
+            .reduce((sum, change) => ({ quantity: sum.quantity + change.quantity, openQuantity: sum.openQuantity + change.openQuantity }), {
+                quantity: 0,
+                openQuantity: 0,
+            });
+    const before = total(saved.map(toSupplyInput));
+    const after = total(next);
+    return {
+        stock: Math.round((product.stock - before.quantity + after.quantity) * 100) / 100,
+        openCount: product.openCount - before.openQuantity + after.openQuantity,
+    };
+}
+
 export const MOVEMENT_KINDS = ['initial', 'purchase', 'use', 'loss', 'adjustment'] as const;
 export type MovementKind = (typeof MOVEMENT_KINDS)[number];
 
@@ -99,6 +155,8 @@ export type MovementView = {
     reason: LossReason | null;
     note: string | null;
     supplier: string | null;
+    /** En quién se usó. */
+    client: string | null;
     /** El día, como 2027-01-05. */
     occurredOn: string;
     /** Revierte a otro: una compra o una pérdida anulada. */

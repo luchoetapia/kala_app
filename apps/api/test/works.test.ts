@@ -127,6 +127,7 @@ describe('trabajos realizados', () => {
             items: ['Color', 'Corte'].map((serviceName) => ({
                 id: expect.any(String), serviceName, professionalName: 'Ana Ríos', price: 15000,
             })),
+            supplies: [],
             photos: ['a.png', 'b.png'].map((path) => ({ id: expect.any(String), kind: 'after', url: `https://firmada/${path}` })),
         });
     });

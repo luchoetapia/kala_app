@@ -2,7 +2,7 @@ import type { MovementView } from '@kala_app/shared'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { boughtLabel, costLabel, minLabel, movementLine, stockLabel, trackingLabel } from '../src/panel/stock/stockLabels.ts'
+import { boughtLabel, costLabel, minLabel, movementLine, stockLabel, supplyLabel, trackingLabel } from '../src/panel/stock/stockLabels.ts'
 
 const container = (stock: number, openCount = 0) => ({ tracking: 'container', unit: null, stock, openCount }) as const
 const amount = (stock: number, unit = 'ml') => ({ tracking: 'amount', unit, stock, openCount: 0 }) as const
@@ -14,6 +14,7 @@ const movement = (change: Partial<MovementView>): MovementView => ({
   reason: null,
   note: null,
   supplier: null,
+  client: null,
   occurredOn: '2027-01-05',
   isReversal: false,
   canVoid: false,
@@ -55,4 +56,27 @@ test('nombra la forma de contar, el mínimo y el costo', () => {
   assert.equal(costLabel(container(0), 8500), '$8.500')
   assert.equal(costLabel(amount(0), 9.5), '$9,50 por ml')
   assert.equal(costLabel(amount(0, 'unidades'), 120), '$120 por unidad')
+})
+
+test('dice cómo se usó cada insumo, igual en el trabajo y en los movimientos', () => {
+  const cases = [
+    [{ used: 'new', isFinished: false }, { quantity: -1, openQuantity: 1 }, 'Uno nuevo, quedó empezado'],
+    [{ used: 'new', isFinished: true }, { quantity: -1, openQuantity: 0 }, 'Uno nuevo, se terminó'],
+    [{ used: 'open', isFinished: false }, { quantity: 0, openQuantity: 0 }, 'Uno empezado'],
+    [{ used: 'open', isFinished: true }, { quantity: 0, openQuantity: -1 }, 'Uno empezado, se terminó'],
+  ] as const
+  for (const [supply, change, label] of cases) {
+    assert.equal(supplyLabel({ ...supply, quantity: null, product: container(0) }), label)
+    assert.deepEqual(movementLine(movement({ kind: 'use', ...change }), container(0)), { title: 'Usado en un trabajo', change: label })
+  }
+  assert.equal(supplyLabel({ used: null, isFinished: false, quantity: 60, product: amount(0) }), '60 ml')
+  assert.deepEqual(Object.values(movementLine(movement({ kind: 'use', quantity: -60 }), amount(0))), ['Usado en un trabajo', '−60 ml'])
+})
+
+test('un uso corregido dice qué volvió', () => {
+  const corrected = (change: Partial<MovementView>, product: Parameters<typeof stockLabel>[0]) =>
+    Object.values(movementLine(movement({ kind: 'use', isReversal: true, ...change }), product))
+  assert.deepEqual(corrected({ quantity: 60 }, amount(0)), ['Uso corregido', '+60 ml'])
+  assert.deepEqual(corrected({ quantity: 1, openQuantity: -1 }, container(0)), ['Uso corregido', '+1 nuevo y −1 empezado'])
+  assert.deepEqual(corrected({}, container(0)), ['Uso corregido', 'Sin cambios'])
 })

@@ -15,6 +15,7 @@ import { CompletionForm } from './CompletionForm.tsx'
 import { ConflictsModal } from './ConflictsModal.tsx'
 import { PhotoThumb } from './PhotoThumb.tsx'
 import { PhotoViewer } from './PhotoViewer.tsx'
+import { SupplyList } from './SupplyList.tsx'
 import { type Appointment, type Conflict, conflictsOf, type Member, useAppointment, useSaveAppointment, type Work } from './useAppointments.ts'
 
 type Props = {
@@ -72,6 +73,7 @@ export function AppointmentDetail({ appointment: listed, team, onClose, onEdit }
   if (cancelling) {
     return (
       <CancelModal
+        hasSupplies={!!works?.some(({ supplies }) => supplies.length)}
         title={`¿Cancelar el turno de ${name}?`}
         when={whenLabel(appointment, timezone)}
         onCancel={() => change('cancelled', `Cancelaste el turno de ${name}.`)}
@@ -211,10 +213,10 @@ export function AppointmentDetail({ appointment: listed, team, onClose, onEdit }
   )
 }
 
-function WorkSection({ work: { notes, photos }, title, fileName }: { work: Work; title: string; fileName: string }) {
+function WorkSection({ work: { notes, photos, supplies }, title, fileName }: { work: Work; title: string; fileName: string }) {
   const [enlarged, setEnlarged] = useState<string | null>(null)
   let content: ReactNode = <p className="text-gray">Sin notas ni fotos.</p>
-  if (notes || photos.length) {
+  if (notes || photos.length || supplies.length) {
     content = (
       <>
         {notes && <p className="whitespace-pre-line wrap-anywhere text-muted">{notes}</p>}
@@ -232,6 +234,7 @@ function WorkSection({ work: { notes, photos }, title, fileName }: { work: Work;
             ))}
           </ul>
         )}
+        {supplies.length > 0 && <SupplyList supplies={supplies} />}
       </>
     )
   }
@@ -247,9 +250,9 @@ function WorkSection({ work: { notes, photos }, title, fileName }: { work: Work;
   )
 }
 
-type CancelProps = { title: string; when: string; onCancel: () => Promise<unknown>; onBack: () => void; onClose: () => void }
+type CancelProps = { /** Se completó y se reabrió. */ hasSupplies: boolean; title: string; when: string; onCancel: () => Promise<unknown>; onBack: () => void; onClose: () => void }
 
-function CancelModal({ title, when, onCancel, onBack, onClose }: CancelProps) {
+function CancelModal({ hasSupplies, title, when, onCancel, onBack, onClose }: CancelProps) {
   const { sending, onSubmit } = useSubmit(onCancel)
   return (
     <Modal title={title} subtitle={when} onClose={onClose}>
@@ -257,6 +260,7 @@ function CancelModal({ title, when, onCancel, onBack, onClose }: CancelProps) {
         <p className="text-[17px] text-muted">
           El horario queda libre. Si cambia de idea, lo podés recuperar desde los cancelados de ese día.
         </p>
+        {hasSupplies && <p className="text-[17px] text-muted">Los insumos anotados vuelven al stock.</p>}
       </ModalBody>
       <ModalFooter>
         <Button variant="subtle" onClick={onBack}>

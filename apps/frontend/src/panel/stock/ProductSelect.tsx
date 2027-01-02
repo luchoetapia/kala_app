@@ -8,6 +8,10 @@ import { useProducts } from './useStock.ts'
 const NEW = 'new'
 
 type Props = {
+  label?: string
+  placeholder?: string
+  /** Sin la etiqueta a la vista. */
+  compact?: boolean
   value: ProductView | null
   onChange: (product: ProductView) => void
   /** Suma la opción de crear uno, con lo que se estaba buscando. */
@@ -16,7 +20,7 @@ type Props = {
 }
 
 /** Un insumo activo. Se busca en la API, porque puede haber muchos. */
-export function ProductSelect({ value, onChange, onCreate, error }: Props) {
+export function ProductSelect({ label = 'Insumo', placeholder = 'Elegí un insumo', compact, value, onChange, onCreate, error }: Props) {
   const [text, setText] = useState('')
   const search = useDebounced(text.trim())
   const { data, isFetching } = useProducts({ page: 1, pageSize: 50, search, status: 'active' })
@@ -26,8 +30,9 @@ export function ProductSelect({ value, onChange, onCreate, error }: Props) {
 
   return (
     <Select
-      label="Insumo"
-      placeholder="Elegí un insumo"
+      label={label}
+      placeholder={placeholder}
+      compact={compact}
       searchable
       onSearch={setText}
       searching={isFetching || text.trim() !== search}

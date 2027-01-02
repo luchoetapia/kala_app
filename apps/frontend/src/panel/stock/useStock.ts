@@ -17,7 +17,7 @@ import { useExpensesKey } from '../expenses/useExpenses.ts'
 import { usePanel } from '../usePanel.ts'
 
 // Lleva el negocio: al cambiar de cuenta no se ven los datos de la anterior.
-const useStockKey = () => ['stock', usePanel().business.id]
+export const useStockKey = () => ['stock', usePanel().business.id]
 
 export function useProducts({ page, pageSize, search, status }: ProductsQuery) {
   const params = new URLSearchParams({ page: `${page}`, pageSize: `${pageSize}`, search, status })

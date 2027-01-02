@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { pageSchema } from './pagination.js';
 import { serviceSchema } from './service.js';
+import { supplySchema, type SupplyView } from './stock.js';
 
 export const PHOTO_KINDS = ['before', 'after', 'other'] as const;
 export type PhotoKind = (typeof PHOTO_KINDS)[number];
@@ -30,6 +31,8 @@ export const completeAppointmentSchema = z.object({
                 notes: workNotesSchema,
                 /** Las ya subidas que van en este trabajo. Una que no se nombra queda donde estaba. */
                 photoIds: idsSchema.default([]),
+                /** Todos los de este trabajo: los que ya no se nombran vuelven al stock. Sin la lista, no cambian. */
+                supplies: z.array(supplySchema).max(30).optional(),
             }),
         )
         .min(1)
@@ -46,6 +49,7 @@ export type WorkView = {
     itemIds: string[];
     /** `url` vence en una hora; null si no se pudo generar. */
     photos: { id: string; kind: PhotoKind; url: string | null }[];
+    supplies: SupplyView[];
 };
 
 /** Un trabajo que ya se hizo, para sumarlo a la cartera. Las fotos se suben después. */

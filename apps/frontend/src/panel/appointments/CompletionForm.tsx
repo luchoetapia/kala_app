@@ -7,16 +7,19 @@ import { Input } from '../../common/components/Input.tsx'
 import { Modal, ModalBody, ModalFooter } from '../../common/components/Modal.tsx'
 import { useSubmit } from '../../common/helpers/useSubmit.ts'
 import { alertService } from '../../common/services/alertService.ts'
+import { useProducts } from '../stock/useStock.ts'
 import { usePanel } from '../usePanel.ts'
 import { clientName, failedPhotosLabel, servicesLabel, timesLabel } from './appointmentLabels.ts'
 import { type Draft, draftOf, groupsFor, type Mode, type Photo, regroup, startGrouping, toWorks, usedGroups } from './completion.ts'
 import { PhotosField } from './PhotosField.tsx'
+import { SuppliesField } from './SuppliesField.tsx'
+import { isMissingQuantity } from './supplies.ts'
 import { priceText, readPrice } from './rows.ts'
 import { type Appointment, useSaveAppointment } from './useAppointments.ts'
 
 const MODES: { value: Mode; label: string; help: string }[] = [
-  { value: 'together', label: 'Todo junto', help: 'Una sola nota y las mismas fotos para todo el turno.' },
-  { value: 'separate', label: 'Por separado', help: 'Cada servicio lleva su nota y sus fotos.' },
+  { value: 'together', label: 'Todo junto', help: 'Una sola nota y las mismas fotos e insumos para todo el turno.' },
+  { value: 'separate', label: 'Por separado', help: 'Cada servicio lleva su nota, sus fotos y sus insumos.' },
   { value: 'combined', label: 'Combinar', help: 'Los servicios con el mismo número van juntos.' },
 ]
 
@@ -41,6 +44,11 @@ export function CompletionForm({ appointment, onClose, onBack }: Props) {
   const [showErrors, setShowErrors] = useState(false)
   const [isPreparing, setIsPreparing] = useState(false)
   const groups = usedGroups(grouping.groups)
+  const savedSupplies = (appointment.works ?? []).flatMap((work) => work.supplies)
+  const allSupplies = groups.flatMap((group) => draftOf(grouping, group).supplies)
+  const products = useProducts({ page: 1, pageSize: 1, search: '', status: 'active' })
+  // Los de antes de usar Cala no descuentan stock.
+  const asksSupplies = source !== 'past' && (!!products.data?.total || savedSupplies.length > 0)
   const allPhotos = groups.flatMap((group) => draftOf(grouping, group).photos)
 
   // Libera las vistas previas al cerrar.
@@ -60,7 +68,7 @@ export function CompletionForm({ appointment, onClose, onBack }: Props) {
   }
 
   const { sending, onSubmit } = useSubmit(async () => {
-    if (prices.some((price) => Number.isNaN(readPrice(price)))) {
+    if (prices.some((price) => Number.isNaN(readPrice(price))) || allSupplies.some(isMissingQuantity)) {
       flushSync(() => setShowErrors(true))
       return formRef.current!.querySelector<HTMLElement>('[aria-invalid]')?.focus()
     }
@@ -189,7 +197,7 @@ export function CompletionForm({ appointment, onClose, onBack }: Props) {
                   multiline
                   rows={4}
                   maxLength={MAX_WORK_NOTES}
-                  placeholder="Qué se hizo, productos, colores, lo que quieras recordar"
+                  placeholder="Qué se hizo, colores, lo que quieras recordar"
                   value={notes}
                   onChange={(event) => editDraft(group, () => ({ notes: event.target.value }))}
                 />
@@ -203,6 +211,15 @@ export function CompletionForm({ appointment, onClose, onBack }: Props) {
                   onRemove={(photo) => removePhoto(group, photo)}
                   onPreparing={setIsPreparing}
                 />
+                {asksSupplies && (
+                  <SuppliesField
+                    supplies={draftOf(grouping, group).supplies}
+                    onChange={(supplies) => editDraft(group, () => ({ supplies }))}
+                    all={allSupplies}
+                    saved={savedSupplies}
+                    showErrors={showErrors}
+                  />
+                )}
               </section>
             )
           })}

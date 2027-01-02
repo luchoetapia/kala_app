@@ -15,9 +15,9 @@ export function MovementList({ movements, product, hideDay, onVoid }: Props) {
   return (
     <ul>
       {movements.map((movement) => {
-        const { id, occurredOn, supplier, note, canVoid } = movement
+        const { id, occurredOn, supplier, client, note, canVoid } = movement
         const { title, change } = movementLine(movement, product)
-        const detail = [!hideDay && formatDay(occurredOn, 'yearless'), supplier, note].filter(Boolean).join(', ')
+        const detail = [!hideDay && formatDay(occurredOn, 'yearless'), supplier, client, note].filter(Boolean).join(', ')
         return (
           <li key={id} className="flex items-center gap-3 border-t border-divider py-2.5 first:border-t-0">
             <div className="min-w-0 flex-1 wrap-anywhere">

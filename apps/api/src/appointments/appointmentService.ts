@@ -21,6 +21,7 @@ import { assertWritable } from '../access/assert.js';
 import type { Ctx } from '../business/context.js';
 import { ConflictError } from '../ConflictError.js';
 import { type Tx, withBusiness } from '../db/withBusiness.js';
+import { returnSupplies } from '../stock/supplyService.js';
 import { findAgendaConflicts, lockAgendas } from './agendaConflicts.js';
 import { Appointment, type AppointmentItem } from './Appointment.js';
 import {
@@ -159,6 +160,11 @@ export async function changeAppointmentStatus(ctx: Ctx, id: string, input: Chang
             if (!confirm) await assertFree(tx, ctx.businessId, appointmentId, changed.items);
         }
         await saveAppointment(tx, ctx.businessId, changed);
+        // Se había completado y reabierto: al final no se atendió, así que no se usó nada.
+        if (status === 'cancelled' || status === 'absent') {
+            const works = await findWorks(tx, appointmentId);
+            await returnSupplies(tx, ctx, works.flatMap((work) => work.supplies.map((supply) => ({ ...supply, workId: work.id }))));
+        }
         return visibleTo(viewer, ctx, (await findAppointmentView(tx, appointmentId))!);
     });
 }

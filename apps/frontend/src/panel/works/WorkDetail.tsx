@@ -10,6 +10,7 @@ import type { AppointmentLink } from '../appointments/AppointmentsPage.tsx'
 import { CompletionForm } from '../appointments/CompletionForm.tsx'
 import { PhotoThumb } from '../appointments/PhotoThumb.tsx'
 import { PhotoViewer } from '../appointments/PhotoViewer.tsx'
+import { SupplyList } from '../appointments/SupplyList.tsx'
 import { useAppointment, useSaveAppointment } from '../appointments/useAppointments.ts'
 import { LoadState } from '../components/LoadState.tsx'
 import { usePanel } from '../usePanel.ts'
@@ -23,7 +24,7 @@ export function WorkDetail({ work, canEdit, onClose }: Props) {
   const [enlarged, setEnlarged] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
   const [removing, setRemoving] = useState(false)
-  const { notes, photos, items, isShared, isPast, appointmentId, startAt } = work
+  const { notes, photos, supplies, items, isShared, isPast, appointmentId, startAt } = work
   const name = clientName(work)
   const fileName = photoFileName(name, startAt, timezone)
 
@@ -58,6 +59,7 @@ export function WorkDetail({ work, canEdit, onClose }: Props) {
         )}
         {notes && <p className="text-[17px] whitespace-pre-line wrap-anywhere">{notes}</p>}
         {!notes && !photos.length && <p className="text-gray">Sin notas ni fotos.</p>}
+        {supplies.length > 0 && <SupplyList supplies={supplies} />}
         <ul className="border-b border-divider">
           {items.map(({ id, serviceName, professionalName, price }) => (
             <li key={id} className="flex gap-3.5 border-t border-divider py-3.5">

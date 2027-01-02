@@ -15,6 +15,22 @@ const isInUse = sql<boolean>`exists (
     where m.business_id = products.business_id and m.product_id = products.id and m.kind <> 'initial'
 )`;
 
+/** Con menos terminados, el promedio dice poco. */
+const MIN_FINISHED = 3;
+
+// Uno terminado es uno nuevo que no quedó empezado, o uno empezado menos.
+const averageUses = sql<number | null>`(
+    select case when f.finished >= ${MIN_FINISHED} then round(f.works::numeric / f.finished)::int end
+    from (
+        select count(distinct m.work_id) as works, count(*) filter (where m.quantity + m.open_quantity < 0) as finished
+        from stock_movements m
+        where m.business_id = products.business_id and m.product_id = products.id and products.tracking = 'container'
+            and m.kind = 'use' and m.reverses_id is null and not exists (
+                select from stock_movements r where r.business_id = m.business_id and r.reverses_id = m.id
+            )
+    ) f
+)`;
+
 const STATUS: Record<ProductsQuery['status'], SQL | undefined> = {
     active: eq(products.isActive, true),
     low: and(eq(products.isActive, true), isLow),
@@ -34,6 +50,7 @@ const selectViews = (tx: Tx) =>
             isActive: products.isActive,
             isLow,
             lastUnitCost: products.lastUnitCost,
+            averageUses,
             canDelete: sql<boolean>`not ${isInUse}`,
         })
         .from(products);

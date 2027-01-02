@@ -15,8 +15,11 @@ import { z } from 'zod';
 
 import { assertWritable } from '../access/assert.js';
 import type { Ctx } from '../business/context.js';
+import { getToday } from '../business/getToday.js';
 import { ConflictError } from '../ConflictError.js';
 import { withBusiness } from '../db/withBusiness.js';
+import { moveAllSupplies } from '../stock/supplyRepository.js';
+import { saveSupplies } from '../stock/supplyService.js';
 import { replaceImage } from '../storage/replaceImage.js';
 import { removeImage } from '../storage/storage.js';
 import { Appointment } from './Appointment.js';
@@ -54,6 +57,10 @@ export async function completeAppointment(ctx: Ctx, id: string, input: CompleteA
         assertKnown('works', works.flatMap((work) => work.id ?? []), saved.map((work) => work.id));
         assertKnown('works', works.flatMap((work) => work.photoIds), photos.map((photo) => photo.id));
 
+        if (current.source === 'past' && works.some((work) => work.supplies?.length)) {
+            reject('works', 'Los trabajos de antes no descuentan stock');
+        }
+
         const next = works.map((work) => ({ ...work, id: work.id ?? randomUUID() }));
         const completed = current.complete(
             items.map((item) => ({ ...item, workId: next.find((work) => work.itemIds.includes(item.id))!.id })),
@@ -70,7 +77,12 @@ export async function completeAppointment(ctx: Ctx, id: string, input: CompleteA
                 next.find((work) => work.photoIds.includes(photo.id)) ?? next.find((work) => work.id === photo.workId) ?? next[0]!;
             if (target.id !== photo.workId) await savePhoto(tx, ctx.businessId, { ...photo, workId: target.id });
         }
-        await deleteWorks(tx, saved.filter((work) => !next.some(({ id }) => id === work.id)).map((work) => work.id));
+
+        const supplies = saved.flatMap((work) => work.supplies.map((supply) => ({ ...supply, workId: work.id })));
+        await saveSupplies(tx, ctx, supplies, next, await getToday(tx, ctx.businessId, current.startAt));
+        const gone = saved.filter((work) => !next.some(({ id }) => id === work.id)).map((work) => work.id);
+        await moveAllSupplies(tx, gone, next[0]!.id);
+        await deleteWorks(tx, gone);
         return photos.filter(isRemoved).map((photo) => photo.path);
     });
     if (!removed) return null;
